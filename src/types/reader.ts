@@ -1,0 +1,65 @@
+export interface Chapter {
+  href: string
+  title: string
+  html: string
+  characterCount: number
+}
+
+export interface ParsedBook {
+  title: string
+  seriesTitle?: string
+  volumeLabel?: string
+  author: string
+  language: string
+  cover?: Blob
+  chapters: Chapter[]
+  startChapterIndex: number
+  loadResource: (path: string) => Promise<Blob | undefined>
+}
+
+export interface BookRecord {
+  id: string
+  title: string
+  fileName: string
+  file: Blob
+  cover?: Blob
+  chapterCount: number
+  addedAt: number
+  lastOpenedAt: number
+}
+
+export interface ReaderProgress {
+  chapterIndex: number
+  scrollRatio: number
+  bookmarks: number[]
+  visited: number[]
+  updatedAt: number
+}
+
+export type ReaderTheme = 'dark' | 'light' | 'sepia'
+export type ReaderFont = 'sans' | 'serif'
+export type ReaderAlign = 'left' | 'justify'
+
+export interface ReaderSettings {
+  theme: ReaderTheme
+  font: ReaderFont
+  fontSize: number
+  lineHeight: number
+  align: ReaderAlign
+}
+
+export const DEFAULT_SETTINGS: ReaderSettings = {
+  theme: 'dark',
+  font: 'sans',
+  fontSize: 19,
+  lineHeight: 1.62,
+  align: 'left',
+}
+
+export const DEFAULT_PROGRESS: ReaderProgress = {
+  chapterIndex: 0,
+  scrollRatio: 0,
+  bookmarks: [],
+  visited: [],
+  updatedAt: 0,
+}

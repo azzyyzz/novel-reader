@@ -1,0 +1,118 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans", Arial, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  --primitive-black: oklch(0.141 0 0);
+  --primitive-charcoal: oklch(0.256 0.003 285);
+  --primitive-charcoal-raised: oklch(0.31 0.003 285);
+  --primitive-text: oklch(0.82 0 0);
+  --primitive-heading: oklch(0.91 0 0);
+  --primitive-muted: oklch(0.65 0 0);
+  --primitive-blue: oklch(0.7 0.12 255);
+  --primitive-pink: oklch(0.7 0.13 10);
+  --surface-page: var(--primitive-black);
+  --surface-chrome: var(--primitive-charcoal);
+  --surface-raised: var(--primitive-charcoal-raised);
+  --text-body: var(--primitive-text);
+  --text-heading: var(--primitive-heading);
+  --text-muted: var(--primitive-muted);
+  --accent-current: var(--primitive-blue);
+  --accent-bookmark: var(--primitive-pink);
+}
+
+:root[data-app-theme='light'] {
+  --surface-page: oklch(0.975 0.005 95);
+  --surface-chrome: oklch(0.925 0.005 95);
+  --surface-raised: oklch(0.88 0.005 95);
+  --text-body: oklch(0.27 0.01 60);
+  --text-heading: oklch(0.2 0.01 60);
+  --text-muted: oklch(0.43 0.01 60);
+  --accent-current: oklch(0.51 0.18 255);
+  --accent-bookmark: oklch(0.55 0.16 10);
+  color-scheme: light;
+  scrollbar-color: #b8b5ac #f4f2ec;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+  background: var(--surface-page);
+  color-scheme: dark;
+  scrollbar-color: #555558 #0a0a0a;
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  min-width: 0;
+  min-height: 100dvh;
+  background: var(--surface-page);
+  color: var(--text-body);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+a,
+input[type="range"] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+[role="link"]:focus-visible {
+  outline: 2px solid #8bb7ff;
+  outline-offset: 3px;
+}
+
+::selection {
+  color: #f2f2f2;
+  background: #46566d;
+}
+
+#root {
+  min-height: 100dvh;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

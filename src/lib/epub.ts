@@ -1,0 +1,300 @@
+import JSZip from 'jszip'
+import { t } from '@/lib/i18n'
+import type { Chapter, ParsedBook } from '@/types/reader'
+
+const XML = 'application/xml'
+const HTML = 'text/html'
+
+function parseDocument(source: string, type: DOMParserSupportedType = XML): Document {
+  const document = new DOMParser().parseFromString(source, type)
+  if (document.querySelector('parsererror')) throw new Error(t('errorXml'))
+  return document
+}
+
+function elements(root: Document | Element, name: string): Element[] {
+  return Array.from(root.getElementsByTagNameNS('*', name))
+}
+
+function firstText(document: Document, name: string): string {
+  return elements(document, name)[0]?.textContent?.trim() ?? ''
+}
+
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function normalizePath(path: string): string {
+  const result: string[] = []
+  for (const part of path.split('/')) {
+    if (!part || part === '.') continue
+    if (part === '..') result.pop()
+    else result.push(part)
+  }
+  return result.join('/')
+}
+
+function resolvePath(baseFile: string, reference: string): string {
+  const path = safeDecode(reference.split('#')[0].split('?')[0])
+  if (!path) return normalizePath(baseFile)
+  if (path.startsWith('/')) return normalizePath(path.slice(1))
+  const base = baseFile.split('/').slice(0, -1).join('/')
+  return normalizePath(base ? `${base}/${path}` : path)
+}
+
+function cleanTitle(value: string, fileName: string): string {
+  const fallback = fileName.replace(/\.epub$/i, '').replace(/_/g, ' ')
+  const title = (value || fallback)
+    .replace(/_/g, ' ')
+    .replace(/\s+v\d+(?:[ ._]\d+)?\s*$/i, '')
+    .replace(/Том\s*(\d)/i, 'Том $1')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return title || 'Книга без названия'
+}
+
+function mimeForPath(path: string, declared = ''): string {
+  if (declared && declared !== 'application/xhtml+xml') return declared
+  const extension = path.split('.').pop()?.toLowerCase()
+  const types: Record<string, string> = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif',
+    webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif',
+  }
+  return types[extension ?? ''] ?? 'application/octet-stream'
+}
+
+function readNavigation(document: Document, navPath: string): Map<string, string> {
+  const titles = new Map<string, string>()
+  const navPoints = elements(document, 'navPoint')
+  if (navPoints.length) {
+    for (const point of navPoints) {
+      const label = elements(point, 'text')[0]?.textContent?.trim()
+      const src = elements(point, 'content')[0]?.getAttribute('src')
+      if (label && src) titles.set(resolvePath(navPath, src), label)
+    }
+    return titles
+  }
+
+  for (const anchor of Array.from(document.querySelectorAll('nav a'))) {
+    const label = anchor.textContent?.trim()
+    const href = anchor.getAttribute('href')
+    if (label && href) titles.set(resolvePath(navPath, href), label)
+  }
+  return titles
+}
+
+function sanitizeChapter(
+  document: Document,
+  chapterPath: string,
+  chapterIndex: number,
+): { html: string; title: string; text: string } {
+  const body = document.body
+  const heading = body.querySelector('h1, h2, h3')
+  const headingTitle = heading?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+  if (heading) heading.remove()
+
+  body.querySelectorAll('script, style, link, iframe, object, embed, form, audio, video, canvas').forEach((node) => node.remove())
+
+  // EPUBs often wrap a raster illustration in SVG. Convert that wrapper to a normal image.
+  body.querySelectorAll('svg').forEach((svg) => {
+    const image = svg.querySelector('image')
+    const reference = image?.getAttribute('href') ?? image?.getAttribute('xlink:href')
+    if (reference) {
+      const replacement = document.createElement('img')
+      replacement.setAttribute('data-epub-src', resolvePath(chapterPath, reference))
+      replacement.setAttribute('alt', image?.getAttribute('aria-label') ?? t('illustration'))
+      svg.replaceWith(replacement)
+    } else {
+      svg.remove()
+    }
+  })
+
+  const idMap = new Map<string, string>()
+  body.querySelectorAll('[id]').forEach((node, index) => {
+    const oldId = node.getAttribute('id') ?? `anchor-${index}`
+    const newId = `epub-${chapterIndex}-${oldId.replace(/[^a-zA-Z0-9_-]/g, '-')}`
+    idMap.set(oldId, newId)
+    node.setAttribute('id', newId)
+  })
+
+  body.querySelectorAll('img').forEach((image) => {
+    const source = image.getAttribute('src') ?? image.getAttribute('data-epub-src')
+    if (source && !/^(https?:|data:|blob:)/i.test(source)) {
+      image.setAttribute('data-epub-src', resolvePath(chapterPath, source))
+      image.removeAttribute('src')
+    }
+    image.setAttribute('loading', 'lazy')
+    image.setAttribute('decoding', 'async')
+  })
+
+  body.querySelectorAll('a').forEach((anchor) => {
+    const href = anchor.getAttribute('href') ?? ''
+    if (!href) {
+      anchor.removeAttribute('href')
+      return
+    }
+    if (href.startsWith('#')) {
+      const original = href.slice(1)
+      anchor.setAttribute('href', `#${idMap.get(original) ?? `epub-${chapterIndex}-${original}`}`)
+    } else if (/^(https?:|mailto:)/i.test(href)) {
+      anchor.setAttribute('target', '_blank')
+      anchor.setAttribute('rel', 'noopener noreferrer nofollow')
+    } else if (!/^(javascript|data):/i.test(href)) {
+      const [path, fragment] = href.split('#')
+      anchor.setAttribute('data-epub-target', resolvePath(chapterPath, path))
+      if (fragment) anchor.setAttribute('data-epub-fragment', fragment)
+      anchor.removeAttribute('href')
+      anchor.setAttribute('role', 'link')
+      anchor.setAttribute('tabindex', '0')
+    } else {
+      anchor.removeAttribute('href')
+    }
+  })
+
+  body.querySelectorAll('*').forEach((node) => {
+    for (const attribute of Array.from(node.attributes)) {
+      const name = attribute.name.toLowerCase()
+      const allowed = ['id', 'href', 'src', 'alt', 'title', 'colspan', 'rowspan', 'target', 'rel',
+        'role', 'tabindex', 'loading', 'decoding', 'data-epub-src', 'data-epub-target', 'data-epub-fragment']
+      if (name.startsWith('on') || name === 'style' || name === 'class' || !allowed.includes(name)) {
+        node.removeAttribute(attribute.name)
+      }
+    }
+  })
+
+  const text = body.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+  return { html: body.innerHTML, title: headingTitle, text }
+}
+
+export async function parseEpub(file: Blob, fileName = 'book.epub'): Promise<ParsedBook> {
+  let zip: JSZip
+  try {
+    zip = await JSZip.loadAsync(file)
+  } catch {
+    throw new Error(t('errorOpenEpub'))
+  }
+
+  const containerFile = zip.file('META-INF/container.xml')
+  if (!containerFile) throw new Error(t('errorNoContainer'))
+  const container = parseDocument(await containerFile.async('string'))
+  const opfPath = elements(container, 'rootfile')[0]?.getAttribute('full-path')
+    ?? Object.keys(zip.files).find((path) => path.endsWith('.opf'))
+  if (!opfPath || !zip.file(opfPath)) throw new Error(t('errorNoPackage'))
+
+  const opf = parseDocument(await zip.file(opfPath)!.async('string'))
+  const manifest = new Map<string, { href: string; path: string; mediaType: string; properties: string }>()
+  for (const item of elements(opf, 'item')) {
+    const id = item.getAttribute('id')
+    const href = item.getAttribute('href')
+    if (!id || !href) continue
+    manifest.set(id, {
+      href,
+      path: resolvePath(opfPath, href),
+      mediaType: item.getAttribute('media-type') ?? '',
+      properties: item.getAttribute('properties') ?? '',
+    })
+  }
+
+  const rawTitle = firstText(opf, 'title')
+  const title = cleanTitle(rawTitle, fileName)
+  const rawAuthor = firstText(opf, 'creator')
+  const author = /^python-docx$/i.test(rawAuthor) ? '' : rawAuthor
+  const language = firstText(opf, 'language')
+  const volumeLabel = title.match(/Том\s+\d+/i)?.[0]
+
+  const navigationTitles = new Map<string, string>()
+  const navItem = Array.from(manifest.values()).find((item) =>
+    item.properties.split(/\s+/).includes('nav') || item.mediaType === 'application/x-dtbncx+xml')
+  if (navItem && zip.file(navItem.path)) {
+    try {
+      const navDocument = parseDocument(await zip.file(navItem.path)!.async('string'))
+      readNavigation(navDocument, navItem.path).forEach((value, key) => navigationTitles.set(key, value))
+    } catch {
+      // Chapter headings below remain a complete fallback for a damaged navigation file.
+    }
+  }
+
+  const coverHrefs = new Set<string>()
+  for (const guide of elements(opf, 'reference')) {
+    if (guide.getAttribute('type') === 'cover' && guide.getAttribute('href')) {
+      coverHrefs.add(resolvePath(opfPath, guide.getAttribute('href')!))
+    }
+  }
+  const tocPath = elements(opf, 'reference').find((item) => item.getAttribute('type') === 'toc')
+    ?.getAttribute('href')
+
+  const spine = elements(opf, 'itemref')
+  const chapters: Chapter[] = []
+  let openingText = ''
+
+  for (let index = 0; index < spine.length; index += 1) {
+    const idref = spine[index].getAttribute('idref') ?? ''
+    const item = manifest.get(idref)
+    if (!item || !zip.file(item.path)) continue
+    const source = await zip.file(item.path)!.async('string')
+    const document = parseDocument(source, HTML)
+    const bodyText = document.body.textContent?.replace(/\s+/g, ' ').trim() ?? ''
+    if (index < 4) openingText += ` ${bodyText}`
+
+    const isCover = coverHrefs.has(item.path)
+      || document.querySelector('meta[name="calibre:cover"]')
+      || /^cover$/i.test(document.title.trim())
+    const isContents = (tocPath && resolvePath(opfPath, tocPath) === item.path)
+      || (document.body.querySelectorAll('a').length > 20 && bodyText.length < 30000 && index < 8)
+    if (isCover || isContents || (!bodyText && !document.body.querySelector('img, svg'))) continue
+
+    const chapterIndex = chapters.length
+    const sanitized = sanitizeChapter(document, item.path, chapterIndex)
+    if (!sanitized.text && !sanitized.html.includes('data-epub-src')) continue
+    const chapterTitle = navigationTitles.get(item.path)
+      || sanitized.title
+      || (chapterIndex === 0 ? t('aboutBook') : t('sectionNumber', { n: chapterIndex + 1 }))
+    chapters.push({
+      href: item.path,
+      title: chapterTitle,
+      html: sanitized.html,
+      characterCount: sanitized.text.length,
+    })
+
+    if (index % 8 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0))
+  }
+
+  if (!chapters.length) throw new Error(t('errorNoChapters'))
+
+  let cover: Blob | undefined
+  const coverMeta = elements(opf, 'meta').find((meta) => meta.getAttribute('name') === 'cover')?.getAttribute('content')
+  const coverItem = Array.from(manifest.values()).find((item) =>
+    item.properties.split(/\s+/).includes('cover-image'))
+    ?? (coverMeta ? manifest.get(coverMeta) : undefined)
+    ?? Array.from(manifest.values()).find((item) => /(^|\/)cover\.(jpe?g|png|webp)$/i.test(item.path))
+  if (coverItem && zip.file(coverItem.path)) {
+    cover = await zip.file(coverItem.path)!.async('blob')
+    cover = cover.slice(0, cover.size, mimeForPath(coverItem.path, coverItem.mediaType))
+  }
+
+  const seriesTitle = /^Том\s+\d+/i.test(title) && /Повелитель\s+Тайн/i.test(openingText)
+    ? 'Повелитель тайн'
+    : undefined
+  const firstChapter = chapters.findIndex((chapter) => /^(?:Глава|Chapter)\s+\d+/i.test(chapter.title))
+
+  return {
+    title,
+    seriesTitle,
+    volumeLabel,
+    author,
+    language,
+    cover,
+    chapters,
+    startChapterIndex: firstChapter >= 0 ? firstChapter : 0,
+    loadResource: async (path: string) => {
+      const resource = zip.file(path)
+      if (!resource) return undefined
+      const item = Array.from(manifest.values()).find((entry) => entry.path === path)
+      const blob = await resource.async('blob')
+      return blob.slice(0, blob.size, mimeForPath(path, item?.mediaType))
+    },
+  }
+}
