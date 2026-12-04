@@ -4,7 +4,7 @@ Guidance for AI agents working in this repository.
 
 ## Project overview
 
-**Novel Reader** (`novel-reader`) is an installable, offline-capable mobile EPUB reader — a Progressive Web App built with React 19, TypeScript, Vite 7, and Tailwind CSS 3. The UI is entirely in **Russian**; user-facing strings must stay in Russian. There is no backend: EPUB files are parsed in the browser and stored locally.
+**Novel Reader** (`novel-reader`) is an installable, offline-capable mobile ebook reader — a Progressive Web App built with React 19, TypeScript, Vite 7, and Tailwind CSS 3. The UI is bilingual: **English is the default**, Russian is optional; user-facing strings go through the dictionaries in `src/lib/i18n.ts`. There is no backend: EPUB, FB2, and TXT files are parsed in the browser and stored locally.
 
 ## Commands
 
@@ -40,7 +40,16 @@ src/
     epub.ts               EPUB parsing with JSZip + DOMParser: OPF manifest/spine, chapter
                           detection via EPUB 3 nav doc → NCX → heading fallback; HTML
                           sanitization (strips scripts/forms/iframes/handlers/unsafe links);
-                          resource loading (images) on demand.
+                          resource loading (images) on demand. Exports shared helpers
+                          (parseDocument, elements, cleanTitle) used by the other parsers.
+    fb2.ts                FB2 (FictionBook XML) parsing: title-info metadata, sections →
+                          chapters, inline/block element conversion to safe HTML, cover and
+                          images from <binary> elements, Windows-1251/declared encodings.
+    txt.ts                TXT parsing: UTF-8 → Windows-1251 decoding fallback, heading
+                          detection (Глава/Chapter/Часть/Part), size-based section chunking
+                          for heading-less files.
+    parse.ts              Format dispatcher: isSupportedFile(), parseBook() routes by
+                          extension (.epub/.fb2/.txt), SUPPORTED_FORMATS accept list.
     storage.ts            IndexedDB (`mobile-novel-reader` DB, `books` store) for BookRecord
                           incl. the file Blob + cover; localStorage keys
                           `mobile-novel-reader:settings` and `:progress` for settings and
@@ -65,12 +74,12 @@ Path alias: `@` → `src/` (see `vite.config.ts`, `tsconfig.app.json`).
 
 ## Conventions and rules
 
-- **UI strings are bilingual (Russian default, English optional)** via `src/lib/i18n.ts` — never hardcode user-facing text in components; add a key to both dictionaries and use `t('key')` / `useT()`. Non-React modules (`epub.ts`, `storage.ts`) call the module-level `t()`. Russian plural forms go through `formatSections()`. Comments and identifiers stay in English.
+- **UI strings are bilingual (English default, Russian optional)** via `src/lib/i18n.ts` — never hardcode user-facing text in components; add a key to both dictionaries and use `t('key')` / `useT()`. Non-React modules (`epub.ts`, `fb2.ts`, `txt.ts`, `storage.ts`) call the module-level `t()`. Russian plural forms go through `formatSections()`. Comments and identifiers stay in English.
+- **Book formats:** EPUB, FB2, and TXT are supported via `parseBook()` in `src/lib/parse.ts`. Every parser produces the shared `ParsedBook` model (including its `format` label) and must emit only safe HTML — EPUB content passes the sanitizer in `epub.ts`; FB2/TXT HTML is built from known tags with escaped text. Never inject raw book HTML.
 - **One unified theme (dark/light/sepia)** stored in `ReaderSettings.theme`; `applyAppTheme()` in `src/lib/appTheme.ts` applies it to `<html data-app-theme>` and the `theme-color` meta, so the library, reader, and dialogs always share it. Light/sepia colors are `[data-app-theme='light'|'sepia']` overrides in `App.css` + variable blocks in `index.css`. The reader keeps `.reader-app.theme-*` blocks scoped to reading content.
 - React 19 + function components + hooks only; TypeScript strict; no `any` leaks — type via `src/types/reader.ts`.
 - Styling: Tailwind utilities; shadcn-style Radix UI primitives are available as dependencies (see `components.json`), though current components are hand-rolled.
-- Reader settings are clamped on load (`fontSize` 15–30, `lineHeight` 1.25–2.1) — keep validation in `getSettings`, not in components.
-- EPUB content must always go through the sanitizer in `epub.ts` before rendering; never inject raw book HTML.
+- Reader settings are clamped on load (`fontSize` 15–30, `lineHeight` 1.25–2.1; default font size 16) — keep validation in `getSettings`, not in components.
 - State model: books live in IndexedDB; progress/settings/language/theme in localStorage. Storage failures surface as localized error strings via the `error` state in `App.tsx`.
 
 ## Content policy (strict)

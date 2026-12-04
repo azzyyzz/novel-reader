@@ -366,7 +366,7 @@ export function Reader({
                 <div><dt>{t('currentSection')}</dt><dd>{t('ofCount', { x: chapterIndex + 1, y: book.chapters.length })}</dd></div>
                 <div><dt>{t('readPercent')}</dt><dd>{overallPercent}%</dd></div>
                 <div><dt>{t('bookmarksCount')}</dt><dd>{progress.bookmarks.length}</dd></div>
-                <div><dt>{t('formatLabel')}</dt><dd>{t('formatValue')}</dd></div>
+                <div><dt>{t('formatLabel')}</dt><dd>{t('formatValue', { format: book.format })}</dd></div>
               </dl>
             </div>
           </section>

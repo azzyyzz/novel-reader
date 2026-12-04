@@ -5,13 +5,13 @@ import type { Chapter, ParsedBook } from '@/types/reader'
 const XML = 'application/xml'
 const HTML = 'text/html'
 
-function parseDocument(source: string, type: DOMParserSupportedType = XML): Document {
+export function parseDocument(source: string, type: DOMParserSupportedType = XML): Document {
   const document = new DOMParser().parseFromString(source, type)
   if (document.querySelector('parsererror')) throw new Error(t('errorXml'))
   return document
 }
 
-function elements(root: Document | Element, name: string): Element[] {
+export function elements(root: Document | Element, name: string): Element[] {
   return Array.from(root.getElementsByTagNameNS('*', name))
 }
 
@@ -45,8 +45,8 @@ function resolvePath(baseFile: string, reference: string): string {
   return normalizePath(base ? `${base}/${path}` : path)
 }
 
-function cleanTitle(value: string, fileName: string): string {
-  const fallback = fileName.replace(/\.epub$/i, '').replace(/_/g, ' ')
+export function cleanTitle(value: string, fileName: string): string {
+  const fallback = fileName.replace(/\.(epub|fb2|txt)$/i, '').replace(/_/g, ' ')
   const title = (value || fallback)
     .replace(/_/g, ' ')
     .replace(/\s+v\d+(?:[ ._]\d+)?\s*$/i, '')
@@ -286,6 +286,7 @@ export async function parseEpub(file: Blob, fileName = 'book.epub'): Promise<Par
     volumeLabel,
     author,
     language,
+    format: 'EPUB',
     cover,
     chapters,
     startChapterIndex: firstChapter >= 0 ? firstChapter : 0,

@@ -96,7 +96,7 @@ export function Library({
         ref={inputRef}
         className="visually-hidden"
         type="file"
-        accept=".epub,application/epub+zip"
+        accept=".epub,.fb2,.txt,application/epub+zip,text/plain"
         onChange={(event) => {
           const file = event.target.files?.[0]
           if (file) onImport(file)

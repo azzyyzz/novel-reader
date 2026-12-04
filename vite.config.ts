@@ -12,10 +12,10 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Novel Reader — EPUB',
+        name: 'Novel Reader',
         short_name: 'Novel Reader',
-        description: 'Локальный EPUB-ридер с сохранением позиции чтения',
-        lang: 'ru',
+        description: 'Local ebook reader with saved reading progress and offline access',
+        lang: 'en',
         start_url: './',
         scope: './',
         display: 'standalone',

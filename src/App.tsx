@@ -4,7 +4,7 @@ import { Library } from '@/components/Library'
 import { Reader } from '@/components/Reader'
 import { applyAppTheme } from '@/lib/appTheme'
 import { useT } from '@/lib/i18n'
-import { parseEpub } from '@/lib/epub'
+import { isSupportedFile, parseBook } from '@/lib/parse'
 import {
   deleteBook,
   getBooks,
@@ -68,8 +68,8 @@ export default function App() {
 
   const importBook = async (file: File) => {
     setError('')
-    if (!/\.epub$/i.test(file.name)) {
-      setError(t('errorNotEpub'))
+    if (!isSupportedFile(file.name)) {
+      setError(t('errorUnsupportedFormat'))
       return
     }
     if (file.size > 150 * 1024 * 1024) {
@@ -78,7 +78,7 @@ export default function App() {
     }
     setBusy(true)
     try {
-      const parsed = await parseEpub(file, file.name)
+      const parsed = await parseBook(file, file.name)
       const now = Date.now()
       const record: BookRecord = {
         id: makeBookId(),
@@ -107,7 +107,7 @@ export default function App() {
     setBusy(true)
     setError('')
     try {
-      const parsed = await parseEpub(book.file, book.fileName)
+      const parsed = await parseBook(book.file, book.fileName)
       await openParsedBook(book, parsed)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : t('errorOpenBook'))

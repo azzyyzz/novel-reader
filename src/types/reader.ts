@@ -5,12 +5,15 @@ export interface Chapter {
   characterCount: number
 }
 
+export type BookFormat = 'EPUB' | 'FB2' | 'TXT'
+
 export interface ParsedBook {
   title: string
   seriesTitle?: string
   volumeLabel?: string
   author: string
   language: string
+  format: BookFormat
   cover?: Blob
   chapters: Chapter[]
   startChapterIndex: number
@@ -51,7 +54,7 @@ export interface ReaderSettings {
 export const DEFAULT_SETTINGS: ReaderSettings = {
   theme: 'dark',
   font: 'sans',
-  fontSize: 19,
+  fontSize: 16,
   lineHeight: 1.62,
   align: 'left',
 }

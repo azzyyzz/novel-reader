@@ -1,8 +1,8 @@
 # Novel Reader
 
-An installable, offline-capable mobile EPUB reader with chapter navigation, bookmarks, reading themes, embedded illustrations, and local reading progress.
+An installable, offline-capable mobile ebook reader with chapter navigation, bookmarks, reading themes, embedded illustrations, and local reading progress.
 
-Novel Reader is a mobile-first Progressive Web App built with React, TypeScript, and Vite. Its interface is in Russian. Books are imported by the reader and remain on their device; the application has no backend and does not upload EPUB files.
+Novel Reader is a mobile-first Progressive Web App built with React, TypeScript, and Vite. Its interface is bilingual (English by default, Russian available). Books are imported by the reader and remain on their device; the application has no backend and does not upload book files. The interface takes inspiration from RanobeLib-style mobile readers, but contains no content or assets from those platforms.
 
 **Live site:** <https://azzyyzz.github.io/novel-reader/> — built and deployed to GitHub Pages automatically on every push to `main` (see `.github/workflows/deploy.yml`).
 
@@ -16,9 +16,10 @@ The screenshots below show the application using an original demonstration book 
 
 ## Features
 
-- Import one or more local EPUB books, up to 150 MB per file.
-- Detect chapters through EPUB navigation documents, NCX files, or document headings.
+- Import one or more local books in EPUB, FB2, or TXT format, up to 150 MB per file.
+- Detect chapters through EPUB navigation documents, NCX files, FB2 sections, TXT headings, or document headings.
 - Read in dark, light, or sepia themes with adjustable typography and alignment.
+- Switch the interface between English and Russian at any time.
 - Sort chapters, see visited and current chapters, and add chapter bookmarks.
 - Move between chapters and follow supported internal EPUB links.
 - Display embedded illustrations loaded locally on demand.
@@ -94,7 +95,7 @@ docs/screenshots/   Original documentation screenshots
 
 ## Content and copyright
 
-The repository intentionally contains no imported EPUB libraries, commercial book text, third-party covers, or MangaLib/RanobeLib assets and screenshots. Users are responsible for having the right to import and read their chosen files.
+The interface takes inspiration from RanobeLib-style mobile readers. The repository intentionally contains no imported book libraries, commercial book text, third-party covers, or assets and screenshots from those platforms. Users are responsible for having the right to import and read their chosen files.
 
 Do not commit copyrighted books, extracted chapters, private reading data, access tokens, or personal configuration. EPUB files and common local-secret formats are excluded through `.gitignore`.
 
