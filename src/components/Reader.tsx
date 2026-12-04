@@ -1,0 +1,383 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
+} from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Bookmark,
+  Check,
+  Copy,
+  Info,
+  ListOrdered,
+  Settings2,
+  X,
+} from 'lucide-react'
+import { useLanguage, useT } from '@/lib/i18n'
+import { saveProgress } from '@/lib/storage'
+import type { BookRecord, ParsedBook, ReaderProgress, ReaderSettings } from '@/types/reader'
+import { BookCover } from './BookCover'
+import { ChapterList } from './ChapterList'
+import { SettingsSheet } from './SettingsSheet'
+
+interface ReaderProps {
+  record: BookRecord
+  book: ParsedBook
+  initialProgress: ReaderProgress
+  settings: ReaderSettings
+  onSettingsChange: (settings: ReaderSettings) => void
+  onBack: () => void
+}
+
+export function Reader({
+  record,
+  book,
+  initialProgress,
+  settings,
+  onSettingsChange,
+  onBack,
+}: ReaderProps) {
+  const t = useT()
+  const language = useLanguage()
+  const safeInitialChapter = Math.min(book.chapters.length - 1, Math.max(0, initialProgress.chapterIndex))
+  const [chapterIndex, setChapterIndex] = useState(safeInitialChapter)
+  const [progress, setProgress] = useState<ReaderProgress>({
+    ...initialProgress,
+    chapterIndex: safeInitialChapter,
+    visited: Array.from(new Set([...initialProgress.visited, safeInitialChapter])),
+  })
+  const [view, setView] = useState<'reader' | 'chapters'>('reader')
+  const [controlsVisible, setControlsVisible] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [toast, setToast] = useState('')
+  const contentRef = useRef<HTMLElement>(null)
+  const restoreRatioRef = useRef(initialProgress.chapterIndex === safeInitialChapter ? initialProgress.scrollRatio : 0)
+  const restoringRef = useRef(true)
+  const pendingFragmentRef = useRef<string | undefined>(undefined)
+  const lastScrollRef = useRef(0)
+  const lastSaveRef = useRef(0)
+  const chapter = book.chapters[chapterIndex]
+
+  const updateProgress = useCallback((updater: (current: ReaderProgress) => ReaderProgress) => {
+    setProgress((current) => {
+      const next = updater(current)
+      saveProgress(record.id, next)
+      return next
+    })
+  }, [record.id])
+
+  const showToast = useCallback((message: string) => {
+    setToast(message)
+  }, [])
+
+  useEffect(() => {
+    if (!toast) return
+    const timer = window.setTimeout(() => setToast(''), 2400)
+    return () => window.clearTimeout(timer)
+  }, [toast])
+
+  useEffect(() => {
+    document.title = `${chapter.title} — ${book.seriesTitle ?? book.title}`
+    return () => { document.title = t('appTitle') }
+  }, [book.seriesTitle, book.title, chapter.title, language, t])
+
+  useLayoutEffect(() => {
+    if (view === 'reader' && contentRef.current) {
+      contentRef.current.innerHTML = chapter.html
+    }
+  }, [chapter.html, view])
+
+  useEffect(() => {
+    restoringRef.current = true
+    updateProgress((current) => ({
+      ...current,
+      chapterIndex,
+      scrollRatio: restoreRatioRef.current,
+      visited: Array.from(new Set([...current.visited, chapterIndex])),
+    }))
+
+    let restored = false
+    let secondFrame = 0
+    const restore = () => {
+      if (restored) return
+      restored = true
+      window.clearTimeout(timer)
+      if (pendingFragmentRef.current) {
+        const original = pendingFragmentRef.current
+        pendingFragmentRef.current = undefined
+        const safe = original.replace(/[^a-zA-Z0-9_-]/g, '-')
+        document.getElementById(`epub-${chapterIndex}-${safe}`)?.scrollIntoView({ block: 'start' })
+      } else {
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+        window.scrollTo({ top: Math.min(maxScroll, Math.max(0, restoreRatioRef.current * maxScroll)), behavior: 'instant' })
+      }
+      lastScrollRef.current = window.scrollY
+      window.setTimeout(() => { restoringRef.current = false }, 180)
+    }
+    const frame = requestAnimationFrame(() => { secondFrame = requestAnimationFrame(restore) })
+    const timer = window.setTimeout(restore, 500)
+    return () => {
+      cancelAnimationFrame(frame)
+      cancelAnimationFrame(secondFrame)
+      window.clearTimeout(timer)
+    }
+  }, [chapterIndex, updateProgress])
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (restoringRef.current || view !== 'reader') return
+      const currentY = window.scrollY
+      const delta = currentY - lastScrollRef.current
+      if (Math.abs(delta) > 18) {
+        if (delta > 0 && currentY > 180) setControlsVisible(false)
+        if (delta < 0) setControlsVisible(true)
+        lastScrollRef.current = currentY
+      }
+      const now = Date.now()
+      if (now - lastSaveRef.current < 250) return
+      lastSaveRef.current = now
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+      const ratio = Math.min(1, Math.max(0, currentY / maxScroll))
+      updateProgress((current) => ({ ...current, chapterIndex, scrollRatio: ratio }))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [chapterIndex, updateProgress, view])
+
+  useEffect(() => {
+    const root = contentRef.current
+    if (!root || view !== 'reader') return
+    let active = true
+    const objectUrls: string[] = []
+    const images = Array.from(root.querySelectorAll<HTMLImageElement>('img[data-epub-src]'))
+    for (const image of images) {
+      const path = image.dataset.epubSrc
+      if (!path) continue
+      book.loadResource(path).then((blob) => {
+        if (!active || !blob) return
+        const url = URL.createObjectURL(blob)
+        objectUrls.push(url)
+        image.src = url
+        image.addEventListener('load', () => image.classList.add('loaded'), { once: true })
+      }).catch(() => {
+        image.alt = t('imageLoadFailed')
+        image.classList.add('image-error')
+      })
+    }
+    return () => {
+      active = false
+      objectUrls.forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [book, chapter.html, chapterIndex, view, t])
+
+  useEffect(() => {
+    if (!infoOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setInfoOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [infoOpen])
+
+  const goToChapter = useCallback((index: number, fragment?: string) => {
+    const nextIndex = Math.min(book.chapters.length - 1, Math.max(0, index))
+    restoreRatioRef.current = 0
+    pendingFragmentRef.current = fragment
+    setView('reader')
+    setControlsVisible(true)
+    if (nextIndex === chapterIndex) {
+      if (fragment) {
+        const safe = fragment.replace(/[^a-zA-Z0-9_-]/g, '-')
+        document.getElementById(`epub-${chapterIndex}-${safe}`)?.scrollIntoView({ block: 'start' })
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }
+      return
+    }
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    setChapterIndex(nextIndex)
+  }, [book.chapters.length, chapterIndex])
+
+  const toggleBookmark = (index = chapterIndex) => {
+    const exists = progress.bookmarks.includes(index)
+    updateProgress((current) => ({
+      ...current,
+      bookmarks: exists
+        ? current.bookmarks.filter((item) => item !== index)
+        : [...current.bookmarks, index],
+    }))
+    showToast(exists ? t('bookmarkRemoved') : t('bookmarkAdded'))
+  }
+
+  const copyChapter = async () => {
+    const text = `${chapter.title}\n\n${new DOMParser().parseFromString(chapter.html, 'text/html').body.textContent ?? ''}`
+    try {
+      await navigator.clipboard.writeText(text)
+      showToast(t('chapterCopied'))
+    } catch {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      const copied = document.execCommand('copy')
+      textarea.remove()
+      showToast(copied ? t('chapterCopied') : t('copyFailed'))
+    }
+  }
+
+  const handleContentClick = (event: ReactMouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement
+    const anchor = target.closest('a')
+    if (anchor) {
+      const internalPath = anchor.dataset.epubTarget
+      if (internalPath) {
+        event.preventDefault()
+        const targetIndex = book.chapters.findIndex((item) => item.href === internalPath)
+        if (targetIndex >= 0) goToChapter(targetIndex, anchor.dataset.epubFragment)
+        else showToast(t('notInReadingOrder'))
+      }
+      return
+    }
+    if (target.closest('button, input, select, textarea') || window.getSelection()?.toString()) return
+    setControlsVisible((visible) => !visible)
+  }
+
+  const handleContentKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    const anchor = (event.target as HTMLElement).closest('a[data-epub-target]')
+    if (!anchor) return
+    event.preventDefault()
+    const targetIndex = book.chapters.findIndex((item) => item.href === anchor.getAttribute('data-epub-target'))
+    if (targetIndex >= 0) goToChapter(targetIndex, anchor.getAttribute('data-epub-fragment') ?? undefined)
+  }
+
+  const bookmarked = progress.bookmarks.includes(chapterIndex)
+  const overallPercent = Math.round(((chapterIndex + progress.scrollRatio) / book.chapters.length) * 100)
+  const shortChapterTitle = chapter.title.match(/^(?:Глава|Chapter)\s+\d+/i)?.[0] ?? chapter.title
+  const subtitle = `${book.volumeLabel ? `${book.volumeLabel} ` : ''}${shortChapterTitle}`
+  const readerStyle = {
+    '--reader-font-size': `${settings.fontSize}px`,
+    '--reader-line-height': settings.lineHeight,
+  } as CSSProperties
+
+  if (view === 'chapters') {
+    return (
+      <div className={`reader-app theme-${settings.theme}`}>
+        <ChapterList
+          book={book}
+          currentIndex={chapterIndex}
+          progress={progress}
+          onBack={() => setView('reader')}
+          onSelect={(index) => goToChapter(index)}
+          onToggleBookmark={toggleBookmark}
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className={`reader-app theme-${settings.theme} font-${settings.font} align-${settings.align}`} style={readerStyle}>
+      <header className={`reader-topbar reading-topbar ${controlsVisible ? '' : 'controls-hidden'}`}>
+        <button className="icon-button" type="button" onClick={onBack} aria-label={t('backToLibrary')}>
+          <ArrowLeft aria-hidden="true" />
+        </button>
+        <div className="reading-book-heading">
+          <strong>{book.seriesTitle ?? book.title}</strong>
+          <span>{subtitle}</span>
+        </div>
+        <button className="icon-button topbar-action" type="button" onClick={copyChapter} aria-label={t('copyChapter')} title={t('copyChapter')}>
+          <Copy aria-hidden="true" />
+        </button>
+        <button className="icon-button topbar-action" type="button" onClick={() => setInfoOpen(true)} aria-label={t('bookInfo')} title={t('bookInfo')}>
+          <Info aria-hidden="true" />
+        </button>
+      </header>
+
+      <article className="reader-page">
+        <h1 className="chapter-title">{chapter.title}</h1>
+        <section
+          ref={contentRef}
+          className="reader-content"
+          aria-label={chapter.title}
+          onClick={handleContentClick}
+          onKeyDown={handleContentKeyDown}
+        />
+
+        <nav className="end-chapter-navigation" aria-label={t('chapterNavigation')}>
+          <button type="button" onClick={() => goToChapter(chapterIndex - 1)} disabled={chapterIndex === 0}>
+            <ArrowLeft aria-hidden="true" />
+            <span>{t('prevChapter')}</span>
+          </button>
+          <button type="button" onClick={() => goToChapter(chapterIndex + 1)} disabled={chapterIndex === book.chapters.length - 1}>
+            <span>{t('nextChapter')}</span>
+            <ArrowRight aria-hidden="true" />
+          </button>
+        </nav>
+        <div className="end-of-chapter">
+          <BookOpen aria-hidden="true" />
+          <span>{t('ofCount', { x: chapterIndex + 1, y: book.chapters.length })}</span>
+        </div>
+      </article>
+
+      <nav className={`reader-bottom-bar ${controlsVisible ? '' : 'controls-hidden'}`} aria-label={t('readerBar')}>
+        <button type="button" onClick={() => goToChapter(chapterIndex - 1)} disabled={chapterIndex === 0} aria-label={t('prevChapter')}>
+          <ArrowLeft aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => setView('chapters')} aria-label={t('chapterListTitle')}>
+          <ListOrdered aria-hidden="true" />
+        </button>
+        <button type="button" className={bookmarked ? 'bookmark-active' : ''} onClick={() => toggleBookmark()} aria-label={bookmarked ? t('removeBookmark') : t('addBookmark')} aria-pressed={bookmarked}>
+          <Bookmark aria-hidden="true" fill={bookmarked ? 'currentColor' : 'none'} />
+        </button>
+        <button type="button" onClick={() => setSettingsOpen(true)} aria-label={t('readingSettings')}>
+          <Settings2 aria-hidden="true" />
+        </button>
+        <button type="button" onClick={() => goToChapter(chapterIndex + 1)} disabled={chapterIndex === book.chapters.length - 1} aria-label={t('nextChapter')}>
+          <ArrowRight aria-hidden="true" />
+        </button>
+      </nav>
+
+      {settingsOpen && (
+        <SettingsSheet settings={settings} onChange={onSettingsChange} onClose={() => setSettingsOpen(false)} />
+      )}
+
+      {infoOpen && (
+        <div className="modal-backdrop" onClick={() => setInfoOpen(false)} role="presentation">
+          <section className="book-info-dialog" role="dialog" aria-modal="true" aria-labelledby="book-info-title" onClick={(event) => event.stopPropagation()}>
+            <button className="icon-button dialog-close" type="button" onClick={() => setInfoOpen(false)} aria-label={t('closeInfo')}>
+              <X aria-hidden="true" />
+            </button>
+            <BookCover cover={book.cover} title={book.title} />
+            <div className="book-info-copy">
+              <span className="library-kicker">{t('bookInfoKicker')}</span>
+              <h2 id="book-info-title">{book.title}</h2>
+              {book.author && <p>{book.author}</p>}
+              <dl>
+                <div><dt>{t('currentSection')}</dt><dd>{t('ofCount', { x: chapterIndex + 1, y: book.chapters.length })}</dd></div>
+                <div><dt>{t('readPercent')}</dt><dd>{overallPercent}%</dd></div>
+                <div><dt>{t('bookmarksCount')}</dt><dd>{progress.bookmarks.length}</dd></div>
+                <div><dt>{t('formatLabel')}</dt><dd>{t('formatValue')}</dd></div>
+              </dl>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {toast && (
+        <div className="reader-toast" role="status" aria-live="polite">
+          <Check aria-hidden="true" /> {toast}
+        </div>
+      )}
+    </div>
+  )
+}

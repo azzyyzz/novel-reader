@@ -1,0 +1,81 @@
+# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## Project overview
+
+**Novel Reader** (`novel-reader`) is an installable, offline-capable mobile EPUB reader — a Progressive Web App built with React 19, TypeScript, Vite 7, and Tailwind CSS 3. The UI is entirely in **Russian**; user-facing strings must stay in Russian. There is no backend: EPUB files are parsed in the browser and stored locally.
+
+## Commands
+
+```bash
+npm ci          # install (lockfile is authoritative)
+npm run dev     # Vite dev server on port 3000
+npm run lint    # ESLint (flat config, typescript-eslint + react-hooks + react-refresh)
+npm run build   # tsc -b && vite build && node scripts/finalize-pwa.mjs
+npm run preview # serve the production build
+```
+
+- There are **no tests**; `npm run lint` and `npm run build` are the quality gates (also what `.github/workflows/ci.yml` runs).
+- The build's `finalize-pwa.mjs` step verifies the service-worker offline manifest covers the assets referenced by `index.html` — never skip it.
+- Node.js 22 recommended.
+
+## Architecture
+
+```
+src/
+  App.tsx                 Single-root state machine: Library view ⇄ Reader view. Handles
+                          EPUB import (max 150 MB, .epub only), book open/delete, settings,
+                          and the beforeinstallprompt PWA install flow.
+  components/
+    Library.tsx           Book grid, import UI, install button, errors.
+    Reader.tsx            (~380 lines) Chapter reading screen: scroll-position restore,
+                          theme application, internal EPUB link handling, bookmarks.
+    ChapterList.tsx       Sortable chapter list with visited/current state.
+    SettingsSheet.tsx     Theme (dark/light/sepia), font, size, line-height, alignment.
+    BookCover.tsx         Cover rendering from Blob.
+  lib/
+    epub.ts               EPUB parsing with JSZip + DOMParser: OPF manifest/spine, chapter
+                          detection via EPUB 3 nav doc → NCX → heading fallback; HTML
+                          sanitization (strips scripts/forms/iframes/handlers/unsafe links);
+                          resource loading (images) on demand.
+    storage.ts            IndexedDB (`mobile-novel-reader` DB, `books` store) for BookRecord
+                          incl. the file Blob + cover; localStorage keys
+                          `mobile-novel-reader:settings` and `:progress` for settings and
+                          per-book ReaderProgress.
+    i18n.ts               RU/EN dictionaries, module-level t(), language persistence
+                          (`mobile-novel-reader:language`), useLanguage()/useT() hooks.
+    appTheme.ts           App-level dark/light theme, persisted as
+                          `mobile-novel-reader:app-theme`, applied via data-app-theme.
+    utils.ts              cn() (clsx + tailwind-merge).
+  types/reader.ts         Shared types + DEFAULT_SETTINGS / DEFAULT_PROGRESS.
+scripts/finalize-pwa.mjs  Post-build service-worker finalization/verification.
+public/icons/             App icons (original assets only).
+```
+
+Path alias: `@` → `src/` (see `vite.config.ts`, `tsconfig.app.json`).
+
+## PWA specifics
+
+- `vite-plugin-pwa` with `registerType: 'autoUpdate'`, `base: './'` (relative — deployable under any subpath).
+- Workbox: precaches `**/*.{js,css,png,woff2}`; navigations use NetworkFirst (3 s timeout). `navigateFallback: null` is deliberate — do not "fix" it without understanding the offline-shell trade-off.
+- Verify install/offline behavior against a **production build** (`npm run preview`), never the dev server.
+
+## Conventions and rules
+
+- **UI strings are bilingual (Russian default, English optional)** via `src/lib/i18n.ts` — never hardcode user-facing text in components; add a key to both dictionaries and use `t('key')` / `useT()`. Non-React modules (`epub.ts`, `storage.ts`) call the module-level `t()`. Russian plural forms go through `formatSections()`. Comments and identifiers stay in English.
+- **App appearance (dark/light)** lives in `src/lib/appTheme.ts`, persists as `mobile-novel-reader:app-theme`, and applies via `data-app-theme` on `<html>`; light-mode colors are `[data-app-theme='light']` overrides in `App.css` + the `:root[data-app-theme='light']` variable block in `index.css`. This is separate from the per-reader theme (dark/light/sepia) in `ReaderSettings`; `.reader-app.theme-dark` defines explicit variables so the reader is unaffected by the app theme.
+- React 19 + function components + hooks only; TypeScript strict; no `any` leaks — type via `src/types/reader.ts`.
+- Styling: Tailwind utilities; shadcn-style Radix UI primitives are available as dependencies (see `components.json`), though current components are hand-rolled.
+- Reader settings are clamped on load (`fontSize` 15–30, `lineHeight` 1.25–2.1) — keep validation in `getSettings`, not in components.
+- EPUB content must always go through the sanitizer in `epub.ts` before rendering; never inject raw book HTML.
+- State model: books live in IndexedDB; progress/settings/language/theme in localStorage. Storage failures surface as localized error strings via the `error` state in `App.tsx`.
+
+## Content policy (strict)
+
+- Never commit EPUB files, extracted book text, third-party covers, screenshots of commercial content, reading data, tokens, or personal config. `.gitignore` already excludes EPUBs and local-secret formats.
+- Documentation/screenshots use only original demonstration content.
+
+## Contributing
+
+See `CONTRIBUTING.md` for the workflow. Dependabot is configured in `.github/dependabot.yml`.
