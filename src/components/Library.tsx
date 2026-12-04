@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, Download, Moon, Plus, Sun, Trash2, Upload, X } from 'lucide-react'
-import { toggleAppTheme, useAppTheme } from '@/lib/appTheme'
-import { formatSections, setLanguage, useLanguage, useT } from '@/lib/i18n'
+import { BookOpen, Download, Plus, Settings2, Trash2, Upload, X } from 'lucide-react'
+import { formatSections, useLanguage, useT } from '@/lib/i18n'
 import { getProgress } from '@/lib/storage'
-import type { BookRecord } from '@/types/reader'
+import type { BookRecord, ReaderSettings } from '@/types/reader'
+import { AppSettingsSheet } from './AppSettingsSheet'
 import { BookCover } from './BookCover'
 
 interface LibraryProps {
@@ -11,6 +11,8 @@ interface LibraryProps {
   busy: boolean
   error: string
   canInstall: boolean
+  settings: ReaderSettings
+  onSettingsChange: (settings: ReaderSettings) => void
   onInstall: () => void
   onImport: (file: File) => void
   onOpen: (book: BookRecord) => void
@@ -22,6 +24,8 @@ export function Library({
   busy,
   error,
   canInstall,
+  settings,
+  onSettingsChange,
   onInstall,
   onImport,
   onOpen,
@@ -29,8 +33,8 @@ export function Library({
 }: LibraryProps) {
   const t = useT()
   const language = useLanguage()
-  const appTheme = useAppTheme()
   const inputRef = useRef<HTMLInputElement>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<BookRecord>()
   const [deleting, setDeleting] = useState(false)
 
@@ -66,32 +70,14 @@ export function Library({
           <h1>{t('libraryTitle')}</h1>
         </div>
         <div className="library-header-actions">
-          <div className="language-switch" role="group" aria-label={t('languageLabel')}>
-            <button
-              type="button"
-              className={language === 'ru' ? 'selected' : ''}
-              aria-pressed={language === 'ru'}
-              onClick={() => setLanguage('ru')}
-            >
-              RU
-            </button>
-            <button
-              type="button"
-              className={language === 'en' ? 'selected' : ''}
-              aria-pressed={language === 'en'}
-              onClick={() => setLanguage('en')}
-            >
-              EN
-            </button>
-          </div>
           <button
-            className="icon-button library-theme-toggle"
+            className="icon-button library-settings"
             type="button"
-            aria-label={appTheme === 'dark' ? t('switchToLight') : t('switchToDark')}
-            title={appTheme === 'dark' ? t('switchToLight') : t('switchToDark')}
-            onClick={toggleAppTheme}
+            aria-label={t('openSettings')}
+            title={t('openSettings')}
+            onClick={() => setSettingsOpen(true)}
           >
-            {appTheme === 'dark' ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            <Settings2 aria-hidden="true" />
           </button>
           <button
             className="icon-button library-add"
@@ -186,6 +172,14 @@ export function Library({
           <strong>{t('loadingTitle')}</strong>
           <span>{t('loadingHint')}</span>
         </div>
+      )}
+
+      {settingsOpen && (
+        <AppSettingsSheet
+          settings={settings}
+          onChange={onSettingsChange}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
 
       {pendingDelete && (

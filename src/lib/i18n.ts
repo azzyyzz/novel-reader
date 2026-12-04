@@ -99,9 +99,8 @@ const ru = {
   alignJustify: 'По ширине',
   resetSettings: 'Сбросить настройки',
   languageLabel: 'Язык',
-  appThemeLabel: 'Тема приложения',
-  switchToLight: 'Включить светлую тему',
-  switchToDark: 'Включить тёмную тему',
+  appSettings: 'Настройки',
+  openSettings: 'Открыть настройки',
   coverLabel: 'Обложка: {title}',
 } as const
 
@@ -202,9 +201,8 @@ const en: Record<TranslationKey, string> = {
   alignJustify: 'Justify',
   resetSettings: 'Reset settings',
   languageLabel: 'Language',
-  appThemeLabel: 'App theme',
-  switchToLight: 'Switch to light theme',
-  switchToDark: 'Switch to dark theme',
+  appSettings: 'Settings',
+  openSettings: 'Open settings',
   coverLabel: 'Cover: {title}',
 }
 

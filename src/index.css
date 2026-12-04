@@ -38,6 +38,19 @@
   scrollbar-color: #b8b5ac #f4f2ec;
 }
 
+:root[data-app-theme='sepia'] {
+  --surface-page: oklch(0.92 0.035 85);
+  --surface-chrome: oklch(0.86 0.04 85);
+  --surface-raised: oklch(0.82 0.04 85);
+  --text-body: oklch(0.34 0.035 65);
+  --text-heading: oklch(0.25 0.035 65);
+  --text-muted: oklch(0.45 0.035 65);
+  --accent-current: oklch(0.48 0.14 50);
+  --accent-bookmark: oklch(0.5 0.13 30);
+  color-scheme: light;
+  scrollbar-color: #b8a67e #eee2c9;
+}
+
 * {
   box-sizing: border-box;
 }

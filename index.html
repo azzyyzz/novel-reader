@@ -10,14 +10,18 @@
     <link rel="icon" type="image/png" href="/icons/icon-64.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <script>
-      // Apply the saved app theme and language before first paint to avoid a flash.
+      // Apply the saved theme and language before first paint to avoid a flash.
+      var initialTheme = 'dark'
       try {
-        var storedTheme = localStorage.getItem('mobile-novel-reader:app-theme')
-        document.documentElement.dataset.appTheme = storedTheme === 'light' ? 'light' : 'dark'
+        var storedSettings = JSON.parse(localStorage.getItem('mobile-novel-reader:settings') || '{}')
+        if (storedSettings.theme === 'light' || storedSettings.theme === 'sepia') {
+          initialTheme = storedSettings.theme
+        }
         if (localStorage.getItem('mobile-novel-reader:language') === 'en') {
           document.documentElement.lang = 'en'
         }
       } catch (error) { /* storage unavailable: defaults apply */ }
+      document.documentElement.dataset.appTheme = initialTheme
     </script>
     <title>Библиотека — Novel Reader</title>
   </head>

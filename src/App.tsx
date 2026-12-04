@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import './App.css'
 import { Library } from '@/components/Library'
 import { Reader } from '@/components/Reader'
+import { applyAppTheme } from '@/lib/appTheme'
 import { useT } from '@/lib/i18n'
 import { parseEpub } from '@/lib/epub'
 import {
@@ -34,6 +35,10 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent>()
+
+  useEffect(() => {
+    applyAppTheme(settings.theme)
+  }, [settings.theme])
 
   useEffect(() => {
     getBooks().then(setBooks).catch(() => setError(t('errorReadLibrary')))
@@ -156,6 +161,8 @@ export default function App() {
       busy={busy}
       error={error}
       canInstall={Boolean(installPrompt)}
+      settings={settings}
+      onSettingsChange={updateSettings}
       onInstall={install}
       onImport={importBook}
       onOpen={openBook}

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { AlignJustify, AlignLeft, Minus, Plus, RotateCcw, X } from 'lucide-react'
-import { setAppTheme, useAppTheme } from '@/lib/appTheme'
 import { setLanguage, useLanguage, useT } from '@/lib/i18n'
 import { DEFAULT_SETTINGS, type ReaderSettings } from '@/types/reader'
 
@@ -13,7 +12,6 @@ interface SettingsSheetProps {
 export function SettingsSheet({ settings, onChange, onClose }: SettingsSheetProps) {
   const t = useT()
   const language = useLanguage()
-  const appTheme = useAppTheme()
   const closeRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -124,18 +122,6 @@ export function SettingsSheet({ settings, onChange, onClose }: SettingsSheetProp
             </button>
             <button type="button" className={language === 'en' ? 'selected' : ''} aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>
               English
-            </button>
-          </div>
-        </div>
-
-        <div className="settings-group">
-          <span className="settings-label">{t('appThemeLabel')}</span>
-          <div className="segmented-control">
-            <button type="button" className={appTheme === 'dark' ? 'selected' : ''} aria-pressed={appTheme === 'dark'} onClick={() => setAppTheme('dark')}>
-              {t('themeDark')}
-            </button>
-            <button type="button" className={appTheme === 'light' ? 'selected' : ''} aria-pressed={appTheme === 'light'} onClick={() => setAppTheme('light')}>
-              {t('themeLight')}
             </button>
           </div>
         </div>

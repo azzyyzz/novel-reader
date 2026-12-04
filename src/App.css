@@ -60,7 +60,8 @@
   letter-spacing: 0.13em;
 }
 
-.library-add {
+.library-add,
+.library-settings {
   color: var(--text-heading);
   background: var(--surface-chrome);
   border: 1px solid #3a3a3d;
@@ -533,7 +534,7 @@
   height: 64px;
   margin: 0 auto;
   overflow: hidden;
-  color: #dedee0;
+  color: var(--text-heading);
   background: var(--surface-chrome);
   border: 1px solid color-mix(in oklch, var(--text-heading) 6%, transparent);
   border-radius: 14px;
@@ -1250,46 +1251,20 @@
   }
 }
 
-/* Library header controls: language switch and app-theme toggle */
+/* Library header controls */
+.library-header {
+  gap: 16px;
+}
+
+.library-header > div:first-child {
+  min-width: 0;
+}
+
 .library-header-actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 8px;
-}
-
-.language-switch {
-  display: flex;
-  overflow: hidden;
-  background: var(--surface-chrome);
-  border: 1px solid #3a3a3d;
-  border-radius: 8px;
-}
-
-.language-switch button {
-  min-width: 44px;
-  min-height: 46px;
-  padding: 0 10px;
-  color: var(--text-muted);
-  background: transparent;
-  border: 0;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-}
-
-.language-switch button + button {
-  border-left: 1px solid #3a3a3d;
-}
-
-.language-switch button.selected {
-  color: var(--text-heading);
-  background: color-mix(in oklch, var(--text-heading) 12%, transparent);
-}
-
-.library-theme-toggle {
-  color: var(--text-heading);
-  background: var(--surface-chrome);
-  border: 1px solid #3a3a3d;
 }
 
 /* Explicit dark reader palette, independent of the app-level theme */
@@ -1306,13 +1281,8 @@
 
 /* Light application theme overrides */
 [data-app-theme='light'] .library-add,
-[data-app-theme='light'] .library-theme-toggle,
-[data-app-theme='light'] .language-switch {
+[data-app-theme='light'] .library-settings {
   border-color: #d8d4cb;
-}
-
-[data-app-theme='light'] .language-switch button + button {
-  border-left-color: #d8d4cb;
 }
 
 [data-app-theme='light'] .library-error {
@@ -1611,4 +1581,308 @@
 
 [data-app-theme='light'] .book-info-copy dd {
   color: #3d3d41;
+}
+
+/* Sepia application theme overrides */
+[data-app-theme='sepia'] .library-add,
+[data-app-theme='sepia'] .library-settings {
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .library-error {
+  color: #8c3226;
+  background: #f0dbc8;
+  border-color: #d9b299;
+}
+
+[data-app-theme='sepia'] .empty-book-mark {
+  color: #75674c;
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .empty-library p {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .primary-action {
+  color: #f5ecd8;
+  background: #463c2c;
+  border-color: #463c2c;
+}
+
+[data-app-theme='sepia'] .primary-action:hover {
+  background: #584b36;
+}
+
+[data-app-theme='sepia'] .library-section-heading {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .book-list {
+  border-top-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .library-book {
+  border-bottom-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .book-cover {
+  color: #94866a;
+  background: #dccdaa;
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .library-book-copy > span {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .library-book-copy .continue-reading {
+  color: #8a5a1d;
+}
+
+[data-app-theme='sepia'] .delete-book-button {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .delete-book-button:hover {
+  color: #b04a3a;
+  background: #ead2bd;
+}
+
+[data-app-theme='sepia'] .secondary-import,
+[data-app-theme='sepia'] .install-action {
+  color: #544833;
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .install-action {
+  color: #8a5a1d;
+  background: transparent;
+}
+
+[data-app-theme='sepia'] .storage-note {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .spinner {
+  border-color: #d8c8a6;
+  border-top-color: #75674c;
+}
+
+[data-app-theme='sepia'] .chapter-list-view {
+  background: #eaddbe;
+}
+
+[data-app-theme='sepia'] .chapter-list-topbar h1 {
+  color: #3f3626;
+}
+
+[data-app-theme='sepia'] .chapter-book-summary {
+  background: #e0d0ac;
+}
+
+[data-app-theme='sepia'] .chapter-book-summary strong {
+  color: #3f3626;
+}
+
+[data-app-theme='sepia'] .chapter-book-summary span {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .chapter-book-summary small {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .chapter-sort-row {
+  border-bottom-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .sort-button {
+  color: #544833;
+  border-color: #b8a67e;
+}
+
+[data-app-theme='sepia'] .sort-button:hover {
+  background: #dccdaa;
+}
+
+[data-app-theme='sepia'] .sort-button small {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .chapter-row {
+  border-bottom-color: #ddcda9;
+}
+
+[data-app-theme='sepia'] .chapter-row.current {
+  background: #e2d0a4;
+}
+
+[data-app-theme='sepia'] .chapter-open {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .chapter-open:hover {
+  background: rgb(80 60 20 / 5%);
+}
+
+[data-app-theme='sepia'] .chapter-state {
+  color: #a49577;
+}
+
+[data-app-theme='sepia'] .chapter-row-copy strong {
+  color: #544833;
+}
+
+[data-app-theme='sepia'] .chapter-row-copy small {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .chapter-row.current .chapter-row-copy strong,
+[data-app-theme='sepia'] .chapter-row.current .chapter-row-copy small {
+  color: #8a5a1d;
+}
+
+[data-app-theme='sepia'] .chapter-bookmark {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .chapter-bookmark.active {
+  color: #b04a3a;
+}
+
+[data-app-theme='sepia'] .settings-sheet {
+  color: #544833;
+  background: #ece0c2;
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .sheet-handle {
+  background: #b8a67e;
+}
+
+[data-app-theme='sepia'] .sheet-header {
+  border-bottom-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .sheet-header h2 {
+  color: #3f3626;
+}
+
+[data-app-theme='sepia'] .settings-group {
+  border-bottom-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .settings-label {
+  color: #544833;
+}
+
+[data-app-theme='sepia'] .settings-value {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .theme-option {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .theme-option.selected {
+  color: #3f3626;
+  border-color: #a49577;
+}
+
+[data-app-theme='sepia'] .theme-preview {
+  border-color: #b8a67e;
+}
+
+[data-app-theme='sepia'] .segmented-control {
+  background: #ddcda9;
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .segmented-control button {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .segmented-control button.selected {
+  color: #3f3626;
+  background: #f2e7cd;
+}
+
+[data-app-theme='sepia'] .stepper,
+[data-app-theme='sepia'] .alignment-buttons {
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .stepper button,
+[data-app-theme='sepia'] .alignment-buttons button {
+  color: #544833;
+  background: #e4d6b4;
+}
+
+[data-app-theme='sepia'] .stepper button + button,
+[data-app-theme='sepia'] .alignment-buttons button + button {
+  border-left-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .alignment-buttons button.selected {
+  color: #f5ecd8;
+  background: #6b5b3a;
+}
+
+[data-app-theme='sepia'] .settings-range {
+  accent-color: #8a7a58;
+}
+
+[data-app-theme='sepia'] .reset-settings {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .reset-settings:hover {
+  color: #3f3626;
+}
+
+[data-app-theme='sepia'] .confirm-dialog,
+[data-app-theme='sepia'] .book-info-dialog {
+  color: #544833;
+  background: #ece0c2;
+  border-color: #c9b891;
+}
+
+[data-app-theme='sepia'] .dialog-symbol {
+  color: #b04a3a;
+}
+
+[data-app-theme='sepia'] .confirm-dialog h2,
+[data-app-theme='sepia'] .book-info-dialog h2 {
+  color: #3f3626;
+}
+
+[data-app-theme='sepia'] .confirm-dialog p {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .dialog-cancel {
+  color: #544833;
+  background: #dccdaa;
+}
+
+[data-app-theme='sepia'] .dialog-danger {
+  color: #fdf0e6;
+  background: #a94436;
+}
+
+[data-app-theme='sepia'] .book-info-copy > p {
+  color: #75674c;
+}
+
+[data-app-theme='sepia'] .book-info-copy dl div {
+  border-top-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .book-info-copy dt {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .book-info-copy dd {
+  color: #544833;
 }

@@ -28,7 +28,9 @@ src/
                           EPUB import (max 150 MB, .epub only), book open/delete, settings,
                           and the beforeinstallprompt PWA install flow.
   components/
-    Library.tsx           Book grid, import UI, install button, errors.
+    Library.tsx           Book grid, import UI, install button, errors; gear icon opens
+                          AppSettingsSheet (theme + language).
+    AppSettingsSheet.tsx  Library settings sheet: app-wide theme (dark/light/sepia) + language.
     Reader.tsx            (~380 lines) Chapter reading screen: scroll-position restore,
                           theme application, internal EPUB link handling, bookmarks.
     ChapterList.tsx       Sortable chapter list with visited/current state.
@@ -45,8 +47,8 @@ src/
                           per-book ReaderProgress.
     i18n.ts               RU/EN dictionaries, module-level t(), language persistence
                           (`mobile-novel-reader:language`), useLanguage()/useT() hooks.
-    appTheme.ts           App-level dark/light theme, persisted as
-                          `mobile-novel-reader:app-theme`, applied via data-app-theme.
+    appTheme.ts           applyAppTheme(): applies ReaderSettings.theme to data-app-theme
+                          and the theme-color meta tag.
     utils.ts              cn() (clsx + tailwind-merge).
   types/reader.ts         Shared types + DEFAULT_SETTINGS / DEFAULT_PROGRESS.
 scripts/finalize-pwa.mjs  Post-build service-worker finalization/verification.
@@ -64,7 +66,7 @@ Path alias: `@` → `src/` (see `vite.config.ts`, `tsconfig.app.json`).
 ## Conventions and rules
 
 - **UI strings are bilingual (Russian default, English optional)** via `src/lib/i18n.ts` — never hardcode user-facing text in components; add a key to both dictionaries and use `t('key')` / `useT()`. Non-React modules (`epub.ts`, `storage.ts`) call the module-level `t()`. Russian plural forms go through `formatSections()`. Comments and identifiers stay in English.
-- **App appearance (dark/light)** lives in `src/lib/appTheme.ts`, persists as `mobile-novel-reader:app-theme`, and applies via `data-app-theme` on `<html>`; light-mode colors are `[data-app-theme='light']` overrides in `App.css` + the `:root[data-app-theme='light']` variable block in `index.css`. This is separate from the per-reader theme (dark/light/sepia) in `ReaderSettings`; `.reader-app.theme-dark` defines explicit variables so the reader is unaffected by the app theme.
+- **One unified theme (dark/light/sepia)** stored in `ReaderSettings.theme`; `applyAppTheme()` in `src/lib/appTheme.ts` applies it to `<html data-app-theme>` and the `theme-color` meta, so the library, reader, and dialogs always share it. Light/sepia colors are `[data-app-theme='light'|'sepia']` overrides in `App.css` + variable blocks in `index.css`. The reader keeps `.reader-app.theme-*` blocks scoped to reading content.
 - React 19 + function components + hooks only; TypeScript strict; no `any` leaks — type via `src/types/reader.ts`.
 - Styling: Tailwind utilities; shadcn-style Radix UI primitives are available as dependencies (see `components.json`), though current components are hand-rolled.
 - Reader settings are clamped on load (`fontSize` 15–30, `lineHeight` 1.25–2.1) — keep validation in `getSettings`, not in components.
