@@ -4,6 +4,8 @@ An installable, offline-capable mobile EPUB reader with chapter navigation, book
 
 Novel Reader is a mobile-first Progressive Web App built with React, TypeScript, and Vite. Its interface is in Russian. Books are imported by the reader and remain on their device; the application has no backend and does not upload EPUB files.
 
+**Live site:** <https://azzyyzz.github.io/novel-reader/> — built and deployed to GitHub Pages automatically on every push to `main` (see `.github/workflows/deploy.yml`).
+
 ## Screenshots
 
 The screenshots below show the application using an original demonstration book created only for documentation. No third-party book content or reference screenshots are included in this repository.
