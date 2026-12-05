@@ -66,24 +66,47 @@ function mimeForPath(path: string, declared = ''): string {
   return types[extension ?? ''] ?? 'application/octet-stream'
 }
 
-function readNavigation(document: Document, navPath: string): Map<string, string> {
-  const titles = new Map<string, string>()
+interface NavigationEntry {
+  path: string
+  fragment?: string
+  title: string
+}
+
+function readNavigation(document: Document, navPath: string): NavigationEntry[] {
+  const entries: NavigationEntry[] = []
+  const addEntry = (label: string | undefined, reference: string | null | undefined) => {
+    if (!label || !reference) return
+    const [pathPart, fragment] = reference.split('#')
+    const path = resolvePath(navPath, pathPart ?? '')
+    if (!path) return
+    entries.push({ path, fragment: fragment || undefined, title: label })
+  }
+
   const navPoints = elements(document, 'navPoint')
   if (navPoints.length) {
     for (const point of navPoints) {
-      const label = elements(point, 'text')[0]?.textContent?.trim()
-      const src = elements(point, 'content')[0]?.getAttribute('src')
-      if (label && src) titles.set(resolvePath(navPath, src), label)
+      addEntry(elements(point, 'text')[0]?.textContent?.trim(), elements(point, 'content')[0]?.getAttribute('src'))
     }
-    return titles
+    return entries
   }
 
   for (const anchor of Array.from(document.querySelectorAll('nav a'))) {
-    const label = anchor.textContent?.trim()
-    const href = anchor.getAttribute('href')
-    if (label && href) titles.set(resolvePath(navPath, href), label)
+    addEntry(anchor.textContent?.trim(), anchor.getAttribute('href'))
   }
-  return titles
+  return entries
+}
+
+/** Clones the body range between two anchor elements (or the body edges) as HTML. */
+function extractRangeHtml(document: Document, start?: Element, end?: Element): string {
+  const body = document.body
+  const range = document.createRange()
+  if (start) range.setStartBefore(start)
+  else range.setStart(body, 0)
+  if (end) range.setEndBefore(end)
+  else range.setEnd(body, body.childNodes.length)
+  const wrapper = document.createElement('div')
+  wrapper.appendChild(range.cloneContents())
+  return wrapper.innerHTML
 }
 
 function sanitizeChapter(
@@ -112,11 +135,9 @@ function sanitizeChapter(
     }
   })
 
-  const idMap = new Map<string, string>()
   body.querySelectorAll('[id]').forEach((node, index) => {
     const oldId = node.getAttribute('id') ?? `anchor-${index}`
     const newId = `epub-${chapterIndex}-${oldId.replace(/[^a-zA-Z0-9_-]/g, '-')}`
-    idMap.set(oldId, newId)
     node.setAttribute('id', newId)
   })
 
@@ -137,8 +158,11 @@ function sanitizeChapter(
       return
     }
     if (href.startsWith('#')) {
-      const original = href.slice(1)
-      anchor.setAttribute('href', `#${idMap.get(original) ?? `epub-${chapterIndex}-${original}`}`)
+      anchor.setAttribute('data-epub-target', chapterPath)
+      anchor.setAttribute('data-epub-fragment', href.slice(1))
+      anchor.removeAttribute('href')
+      anchor.setAttribute('role', 'link')
+      anchor.setAttribute('tabindex', '0')
     } else if (/^(https?:|mailto:)/i.test(href)) {
       anchor.setAttribute('target', '_blank')
       anchor.setAttribute('rel', 'noopener noreferrer nofollow')
@@ -205,13 +229,17 @@ export async function parseEpub(file: Blob, fileName = 'book.epub'): Promise<Par
   const language = firstText(opf, 'language')
   const volumeLabel = title.match(/Том\s+\d+/i)?.[0]
 
-  const navigationTitles = new Map<string, string>()
+  const navigationByPath = new Map<string, NavigationEntry[]>()
   const navItem = Array.from(manifest.values()).find((item) =>
     item.properties.split(/\s+/).includes('nav') || item.mediaType === 'application/x-dtbncx+xml')
   if (navItem && zip.file(navItem.path)) {
     try {
       const navDocument = parseDocument(await zip.file(navItem.path)!.async('string'))
-      readNavigation(navDocument, navItem.path).forEach((value, key) => navigationTitles.set(key, value))
+      for (const entry of readNavigation(navDocument, navItem.path)) {
+        const list = navigationByPath.get(entry.path)
+        if (list) list.push(entry)
+        else navigationByPath.set(entry.path, [entry])
+      }
     } catch {
       // Chapter headings below remain a complete fallback for a damaged navigation file.
     }
@@ -239,25 +267,63 @@ export async function parseEpub(file: Blob, fileName = 'book.epub'): Promise<Par
     const bodyText = document.body.textContent?.replace(/\s+/g, ' ').trim() ?? ''
     if (index < 4) openingText += ` ${bodyText}`
 
+    // Navigation entries with fragments split a multi-chapter spine file at their anchors.
+    const navEntries = navigationByPath.get(item.path) ?? []
+    const seenFragments = new Set<string>()
+    const anchors = navEntries
+      .filter((entry) => {
+        if (!entry.fragment || seenFragments.has(entry.fragment)) return false
+        seenFragments.add(entry.fragment)
+        return true
+      })
+      .map((entry) => ({ entry, anchor: document.getElementById(entry.fragment!) }))
+      .filter((candidate): candidate is { entry: NavigationEntry; anchor: HTMLElement } =>
+        candidate.anchor !== null && document.body.contains(candidate.anchor))
+      .sort((a, b) =>
+        (a.anchor.compareDocumentPosition(b.anchor) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 ? -1 : 1)
+
     const isCover = coverHrefs.has(item.path)
       || document.querySelector('meta[name="calibre:cover"]')
       || /^cover$/i.test(document.title.trim())
-    const isContents = (tocPath && resolvePath(opfPath, tocPath) === item.path)
-      || (document.body.querySelectorAll('a').length > 20 && bodyText.length < 30000 && index < 8)
+    // A file that actually contains chapter anchors is never a pure table of contents.
+    const isContents = anchors.length === 0 && ((tocPath && resolvePath(opfPath, tocPath) === item.path)
+      || (document.body.querySelectorAll('a').length > 20 && bodyText.length < 30000 && index < 8))
     if (isCover || isContents || (!bodyText && !document.body.querySelector('img, svg'))) continue
 
-    const chapterIndex = chapters.length
-    const sanitized = sanitizeChapter(document, item.path, chapterIndex)
-    if (!sanitized.text && !sanitized.html.includes('data-epub-src')) continue
-    const chapterTitle = navigationTitles.get(item.path)
-      || sanitized.title
-      || (chapterIndex === 0 ? t('aboutBook') : t('sectionNumber', { n: chapterIndex + 1 }))
-    chapters.push({
-      href: item.path,
-      title: chapterTitle,
-      html: sanitized.html,
-      characterCount: sanitized.text.length,
-    })
+    const pushChapter = (sourceDocument: Document, href: string, navTitle?: string) => {
+      const chapterIndex = chapters.length
+      const sanitized = sanitizeChapter(sourceDocument, item.path, chapterIndex)
+      if (!sanitized.text && !sanitized.html.includes('data-epub-src')) return
+      chapters.push({
+        href,
+        title: navTitle
+          || sanitized.title
+          || (chapterIndex === 0 ? t('aboutBook') : t('sectionNumber', { n: chapterIndex + 1 })),
+        html: sanitized.html,
+        characterCount: sanitized.text.length,
+      })
+    }
+
+    if (anchors.length <= 1) {
+      pushChapter(document, item.path, navEntries[0]?.title)
+    } else {
+      const preamble = document.implementation.createHTMLDocument('')
+      preamble.body.innerHTML = extractRangeHtml(document, undefined, anchors[0].anchor)
+      pushChapter(preamble, item.path, navEntries.find((entry) => !entry.fragment)?.title)
+      for (let anchorIndex = 0; anchorIndex < anchors.length; anchorIndex += 1) {
+        const segment = document.implementation.createHTMLDocument('')
+        segment.body.innerHTML = extractRangeHtml(
+          document,
+          anchors[anchorIndex].anchor,
+          anchors[anchorIndex + 1]?.anchor,
+        )
+        pushChapter(
+          segment,
+          `${item.path}#${anchors[anchorIndex].entry.fragment}`,
+          anchors[anchorIndex].entry.title,
+        )
+      }
+    }
 
     if (index % 8 === 0) await new Promise<void>((resolve) => setTimeout(resolve, 0))
   }

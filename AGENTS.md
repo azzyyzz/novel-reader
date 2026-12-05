@@ -38,9 +38,11 @@ src/
     BookCover.tsx         Cover rendering from Blob.
   lib/
     epub.ts               EPUB parsing with JSZip + DOMParser: OPF manifest/spine, chapter
-                          detection via EPUB 3 nav doc → NCX → heading fallback; HTML
-                          sanitization (strips scripts/forms/iframes/handlers/unsafe links);
-                          resource loading (images) on demand. Exports shared helpers
+                          detection via EPUB 3 nav doc → NCX → heading fallback; multi-chapter
+                          spine files are split at navigation fragment anchors (chapter href =
+                          file#fragment, in-file #fragment links become reader navigation);
+                          HTML sanitization (strips scripts/forms/iframes/handlers/unsafe
+                          links); resource loading (images) on demand. Exports shared helpers
                           (parseDocument, elements, cleanTitle) used by the other parsers.
     fb2.ts                FB2 (FictionBook XML) parsing: title-info metadata, sections →
                           chapters, inline/block element conversion to safe HTML, cover and

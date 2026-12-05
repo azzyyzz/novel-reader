@@ -235,6 +235,25 @@ export function Reader({
     }
   }
 
+  // Resolves an internal book link to a chapter index, honoring fragment-split chapters:
+  // exact "file#fragment" href → chapter containing the (sanitized) anchor id →
+  // whole-file href → first chapter of that file.
+  const findLinkTarget = (path: string, fragment?: string): { index: number; fragment?: string } | undefined => {
+    if (fragment) {
+      const exact = book.chapters.findIndex((item) => item.href === `${path}#${fragment}`)
+      if (exact >= 0) return { index: exact }
+      const safe = fragment.replace(/[^a-zA-Z0-9_-]/g, '-')
+      const containing = book.chapters.findIndex((item, idx) =>
+        item.href.split('#')[0] === path && item.html.includes(`id="epub-${idx}-${safe}"`))
+      if (containing >= 0) return { index: containing, fragment }
+    }
+    const whole = book.chapters.findIndex((item) => item.href === path)
+    if (whole >= 0) return { index: whole, fragment }
+    const inFile = book.chapters.findIndex((item) => item.href.split('#')[0] === path)
+    if (inFile >= 0) return { index: inFile, fragment }
+    return undefined
+  }
+
   const handleContentClick = (event: ReactMouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement
     const anchor = target.closest('a')
@@ -242,8 +261,8 @@ export function Reader({
       const internalPath = anchor.dataset.epubTarget
       if (internalPath) {
         event.preventDefault()
-        const targetIndex = book.chapters.findIndex((item) => item.href === internalPath)
-        if (targetIndex >= 0) goToChapter(targetIndex, anchor.dataset.epubFragment)
+        const resolved = findLinkTarget(internalPath, anchor.dataset.epubFragment)
+        if (resolved) goToChapter(resolved.index, resolved.fragment)
         else showToast(t('notInReadingOrder'))
       }
       return
@@ -257,8 +276,11 @@ export function Reader({
     const anchor = (event.target as HTMLElement).closest('a[data-epub-target]')
     if (!anchor) return
     event.preventDefault()
-    const targetIndex = book.chapters.findIndex((item) => item.href === anchor.getAttribute('data-epub-target'))
-    if (targetIndex >= 0) goToChapter(targetIndex, anchor.getAttribute('data-epub-fragment') ?? undefined)
+    const resolved = findLinkTarget(
+      anchor.getAttribute('data-epub-target')!,
+      anchor.getAttribute('data-epub-fragment') ?? undefined,
+    )
+    if (resolved) goToChapter(resolved.index, resolved.fragment)
   }
 
   const bookmarked = progress.bookmarks.includes(chapterIndex)
