@@ -526,7 +526,7 @@
   position: fixed;
   z-index: 30;
   right: 8px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  bottom: calc(36px + env(safe-area-inset-bottom));
   left: 8px;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
@@ -807,6 +807,25 @@
 
 .chapter-bookmark.active {
   color: #e58088;
+}
+
+/* Slim always-on reading status: chapter x/y, chapter %, time left */
+.reading-hud {
+  position: fixed;
+  z-index: 29;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 5px 12px calc(5px + env(safe-area-inset-bottom));
+  gap: 16px;
+  color: var(--text-muted);
+  background: var(--surface-page);
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  user-select: none;
 }
 
 /* Sheets, dialogs, and feedback */
@@ -1196,7 +1215,7 @@
   position: fixed;
   z-index: 70;
   right: 20px;
-  bottom: calc(93px + env(safe-area-inset-bottom));
+  bottom: calc(116px + env(safe-area-inset-bottom));
   left: 20px;
   display: flex;
   align-items: center;

@@ -27,6 +27,9 @@ import { BookCover } from './BookCover'
 import { ChapterList } from './ChapterList'
 import { SettingsSheet } from './SettingsSheet'
 
+/** Assumed silent-reading speed for the time-left estimate (~150–170 wpm for fiction). */
+const CHARS_PER_MINUTE = 1000
+
 interface ReaderProps {
   record: BookRecord
   book: ParsedBook
@@ -250,6 +253,35 @@ export function Reader({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [viewerImage, closeViewer])
 
+  // Keep the screen on while reading. The browser auto-releases the lock when the
+  // tab hides, so re-acquire it when the tab becomes visible again.
+  useEffect(() => {
+    if (!('wakeLock' in navigator)) return
+    let sentinel: WakeLockSentinel | null = null
+    const acquire = () => {
+      navigator.wakeLock.request('screen').then((lock) => {
+        if (document.visibilityState !== 'visible') {
+          lock.release().catch(() => {})
+          return
+        }
+        sentinel = lock
+        lock.addEventListener('release', () => {
+          if (sentinel === lock) sentinel = null
+        })
+      }).catch(() => {})
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && !sentinel) acquire()
+    }
+    acquire()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      sentinel?.release().catch(() => {})
+      sentinel = null
+    }
+  }, [])
+
   const goToChapter = useCallback((index: number, fragment?: string) => {
     const nextIndex = Math.min(book.chapters.length - 1, Math.max(0, index))
     restoreRatioRef.current = 0
@@ -353,6 +385,9 @@ export function Reader({
 
   const bookmarked = progress.bookmarks.includes(chapterIndex)
   const overallPercent = Math.round(((chapterIndex + progress.scrollRatio) / book.chapters.length) * 100)
+  const chapterPercent = Math.round(progress.scrollRatio * 100)
+  const charactersLeft = Math.round(chapter.characterCount * (1 - progress.scrollRatio))
+  const minutesLeft = Math.max(1, Math.ceil(charactersLeft / CHARS_PER_MINUTE))
   const shortChapterTitle = chapter.title.match(/^(?:Глава|Chapter)\s+\d+/i)?.[0] ?? chapter.title
   const subtitle = `${book.volumeLabel ? `${book.volumeLabel} ` : ''}${shortChapterTitle}`
   const readerStyle = {
@@ -439,6 +474,12 @@ export function Reader({
           <ArrowRight aria-hidden="true" />
         </button>
       </nav>
+
+      <div className="reading-hud" aria-hidden="true">
+        <span>{chapterIndex + 1}/{book.chapters.length}</span>
+        <span>{chapterPercent}%</span>
+        {charactersLeft > 0 && <span>{t('timeLeft', { n: minutesLeft })}</span>}
+      </div>
 
       {settingsOpen && (
         <SettingsSheet settings={settings} onChange={onSettingsChange} onClose={() => setSettingsOpen(false)} />
