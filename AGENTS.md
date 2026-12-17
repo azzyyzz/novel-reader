@@ -32,7 +32,9 @@ src/
                           AppSettingsSheet (theme + language).
     AppSettingsSheet.tsx  Library settings sheet: app-wide theme (dark/light/sepia) + language.
     Reader.tsx            (~380 lines) Chapter reading screen: scroll-position restore,
-                          theme application, internal EPUB link handling, bookmarks.
+                          theme application, internal EPUB link handling, bookmarks,
+                          full-screen image viewer. The chapter list and image viewer push
+                          a history entry so the system back gesture closes them.
     ChapterList.tsx       Sortable chapter list with visited/current state.
     SettingsSheet.tsx     Theme (dark/light/sepia), font, size, line-height, alignment.
     BookCover.tsx         Cover rendering from Blob.

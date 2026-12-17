@@ -57,11 +57,15 @@ export function Reader({
   const [controlsVisible, setControlsVisible] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
+  const [viewerImage, setViewerImage] = useState<{ src: string; alt: string } | null>(null)
+  const [viewerZoomed, setViewerZoomed] = useState(false)
   const [toast, setToast] = useState('')
   const contentRef = useRef<HTMLElement>(null)
   const restoreRatioRef = useRef(initialProgress.chapterIndex === safeInitialChapter ? initialProgress.scrollRatio : 0)
   const restoringRef = useRef(true)
   const pendingFragmentRef = useRef<string | undefined>(undefined)
+  // Full-screen layers that got a history entry, so the system back gesture closes them.
+  const overlayRef = useRef<'chapters' | 'image' | null>(null)
   const lastScrollRef = useRef(0)
   const lastSaveRef = useRef(0)
   const chapter = book.chapters[chapterIndex]
@@ -96,6 +100,7 @@ export function Reader({
   }, [chapter.html, view])
 
   useEffect(() => {
+    if (view !== 'reader') return
     restoringRef.current = true
     updateProgress((current) => ({
       ...current,
@@ -129,7 +134,7 @@ export function Reader({
       cancelAnimationFrame(secondFrame)
       window.clearTimeout(timer)
     }
-  }, [chapterIndex, updateProgress])
+  }, [chapterIndex, view, updateProgress])
 
   useEffect(() => {
     const onScroll = () => {
@@ -186,6 +191,64 @@ export function Reader({
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [infoOpen])
+
+  // System back gesture (popstate) closes the open full-screen layer instead of leaving the book.
+  useEffect(() => {
+    const onPopState = () => {
+      const overlay = overlayRef.current
+      if (!overlay) return
+      overlayRef.current = null
+      if (overlay === 'chapters') setView('reader')
+      else setViewerImage(null)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  // Never leave a stale overlay entry behind when the reader unmounts.
+  useEffect(() => () => {
+    if (overlayRef.current) window.history.back()
+  }, [])
+
+  const openChapterList = () => {
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+    restoreRatioRef.current = Math.min(1, Math.max(0, window.scrollY / maxScroll))
+    window.history.pushState({ novelReaderOverlay: 'chapters' }, '')
+    overlayRef.current = 'chapters'
+    setView('chapters')
+  }
+
+  const closeChapterList = useCallback(() => {
+    if (overlayRef.current === 'chapters') {
+      overlayRef.current = null
+      window.history.back()
+    }
+    setView('reader')
+  }, [])
+
+  const openViewer = (image: HTMLImageElement) => {
+    window.history.pushState({ novelReaderOverlay: 'image' }, '')
+    overlayRef.current = 'image'
+    setViewerZoomed(false)
+    setViewerImage({ src: image.currentSrc || image.src, alt: image.alt })
+  }
+
+  const closeViewer = useCallback(() => {
+    if (overlayRef.current === 'image') {
+      overlayRef.current = null
+      window.history.back()
+    }
+    setViewerImage(null)
+  }, [])
+
+  useEffect(() => {
+    if (!viewerImage) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeViewer()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [viewerImage, closeViewer])
 
   const goToChapter = useCallback((index: number, fragment?: string) => {
     const nextIndex = Math.min(book.chapters.length - 1, Math.max(0, index))
@@ -267,6 +330,11 @@ export function Reader({
       }
       return
     }
+    const image = target.closest('img')
+    if (image?.src) {
+      openViewer(image)
+      return
+    }
     if (target.closest('button, input, select, textarea') || window.getSelection()?.toString()) return
     setControlsVisible((visible) => !visible)
   }
@@ -299,8 +367,11 @@ export function Reader({
           book={book}
           currentIndex={chapterIndex}
           progress={progress}
-          onBack={() => setView('reader')}
-          onSelect={(index) => goToChapter(index)}
+          onBack={closeChapterList}
+          onSelect={(index) => {
+            closeChapterList()
+            goToChapter(index)
+          }}
           onToggleBookmark={toggleBookmark}
         />
       </div>
@@ -355,7 +426,7 @@ export function Reader({
         <button type="button" onClick={() => goToChapter(chapterIndex - 1)} disabled={chapterIndex === 0} aria-label={t('prevChapter')}>
           <ArrowLeft aria-hidden="true" />
         </button>
-        <button type="button" onClick={() => setView('chapters')} aria-label={t('chapterListTitle')}>
+        <button type="button" onClick={openChapterList} aria-label={t('chapterListTitle')}>
           <ListOrdered aria-hidden="true" />
         </button>
         <button type="button" className={bookmarked ? 'bookmark-active' : ''} onClick={() => toggleBookmark()} aria-label={bookmarked ? t('removeBookmark') : t('addBookmark')} aria-pressed={bookmarked}>
@@ -392,6 +463,23 @@ export function Reader({
               </dl>
             </div>
           </section>
+        </div>
+      )}
+
+      {viewerImage && (
+        <div className="image-viewer" role="dialog" aria-modal="true" aria-label={t('imageViewer')} onClick={closeViewer}>
+          <img
+            src={viewerImage.src}
+            alt={viewerImage.alt}
+            className={viewerZoomed ? 'zoomed' : ''}
+            onClick={(event) => {
+              event.stopPropagation()
+              setViewerZoomed((zoomed) => !zoomed)
+            }}
+          />
+          <button className="icon-button image-viewer-close" type="button" onClick={closeViewer} aria-label={t('closeImageViewer')}>
+            <X aria-hidden="true" />
+          </button>
         </div>
       )}
 
