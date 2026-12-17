@@ -549,6 +549,10 @@
   transform: translateY(calc(100% + 28px));
 }
 
+.reader-bottom-bar.no-hud {
+  bottom: calc(12px + env(safe-area-inset-bottom));
+}
+
 .reader-bottom-bar button {
   display: grid;
   place-items: center;
@@ -1026,6 +1030,42 @@
   margin-top: 12px;
   accent-color: #c7c7c9;
   cursor: pointer;
+}
+
+.toggle-row + .toggle-row {
+  margin-top: 16px;
+}
+
+.switch {
+  position: relative;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 30px;
+  padding: 0;
+  background: #3a3a3d;
+  border: 1px solid #4a4a4d;
+  border-radius: 15px;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.switch.on {
+  background: #46648f;
+  border-color: #46648f;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: #ededee;
+  border-radius: 50%;
+  transition: transform 150ms ease-out;
+}
+
+.switch.on .switch-thumb {
+  transform: translateX(22px);
 }
 
 .reset-settings {
@@ -1589,6 +1629,16 @@
   accent-color: #56565b;
 }
 
+[data-app-theme='light'] .switch {
+  background: #d5d1c7;
+  border-color: #c3bfb4;
+}
+
+[data-app-theme='light'] .switch.on {
+  background: #2f5f9e;
+  border-color: #2f5f9e;
+}
+
 [data-app-theme='light'] .reset-settings {
   color: #7d7d81;
 }
@@ -1891,6 +1941,16 @@
 
 [data-app-theme='sepia'] .settings-range {
   accent-color: #8a7a58;
+}
+
+[data-app-theme='sepia'] .switch {
+  background: #d8c8a6;
+  border-color: #c0ae86;
+}
+
+[data-app-theme='sepia'] .switch.on {
+  background: #8a5a1d;
+  border-color: #8a5a1d;
 }
 
 [data-app-theme='sepia'] .reset-settings {

@@ -49,6 +49,8 @@ export interface ReaderSettings {
   fontSize: number
   lineHeight: number
   align: ReaderAlign
+  hudEnabled: boolean
+  tapZonesEnabled: boolean
 }
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
@@ -57,6 +59,8 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   fontSize: 16,
   lineHeight: 1.62,
   align: 'left',
+  hudEnabled: true,
+  tapZonesEnabled: true,
 }
 
 export const DEFAULT_PROGRESS: ReaderProgress = {

@@ -368,6 +368,20 @@ export function Reader({
       return
     }
     if (target.closest('button, input, select, textarea') || window.getSelection()?.toString()) return
+    if (settings.tapZonesEnabled) {
+      const zoneWidth = window.innerWidth * 0.25
+      if (event.clientX <= zoneWidth) {
+        if (chapterIndex > 0) {
+          goToChapter(chapterIndex - 1)
+          return
+        }
+      } else if (event.clientX >= window.innerWidth - zoneWidth) {
+        if (chapterIndex < book.chapters.length - 1) {
+          goToChapter(chapterIndex + 1)
+          return
+        }
+      }
+    }
     setControlsVisible((visible) => !visible)
   }
 
@@ -457,7 +471,7 @@ export function Reader({
         </div>
       </article>
 
-      <nav className={`reader-bottom-bar ${controlsVisible ? '' : 'controls-hidden'}`} aria-label={t('readerBar')}>
+      <nav className={`reader-bottom-bar ${controlsVisible ? '' : 'controls-hidden'} ${settings.hudEnabled ? '' : 'no-hud'}`} aria-label={t('readerBar')}>
         <button type="button" onClick={() => goToChapter(chapterIndex - 1)} disabled={chapterIndex === 0} aria-label={t('prevChapter')}>
           <ArrowLeft aria-hidden="true" />
         </button>
@@ -475,11 +489,13 @@ export function Reader({
         </button>
       </nav>
 
-      <div className="reading-hud" aria-hidden="true">
-        <span>{chapterIndex + 1}/{book.chapters.length}</span>
-        <span>{chapterPercent}%</span>
-        {charactersLeft > 0 && <span>{t('timeLeft', { n: minutesLeft })}</span>}
-      </div>
+      {settings.hudEnabled && (
+        <div className="reading-hud" aria-hidden="true">
+          <span>{chapterIndex + 1}/{book.chapters.length}</span>
+          <span>{chapterPercent}%</span>
+          {charactersLeft > 0 && <span>{t('timeLeft', { n: minutesLeft })}</span>}
+        </div>
+      )}
 
       {settingsOpen && (
         <SettingsSheet settings={settings} onChange={onSettingsChange} onClose={() => setSettingsOpen(false)} />

@@ -38,7 +38,8 @@ src/
                           list and image viewer push a history entry so the system back
                           gesture closes them.
     ChapterList.tsx       Sortable chapter list with visited/current state.
-    SettingsSheet.tsx     Theme (dark/light/sepia), font, size, line-height, alignment.
+    SettingsSheet.tsx     Theme (dark/light/sepia), font, size, line-height, alignment,
+                          interface toggles (HUD strip, tap zones — both default on).
     BookCover.tsx         Cover rendering from Blob.
   lib/
     epub.ts               EPUB parsing with JSZip + DOMParser: OPF manifest/spine, chapter

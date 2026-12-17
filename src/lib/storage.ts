@@ -69,6 +69,8 @@ export function getSettings(): ReaderSettings {
       ...stored,
       fontSize: Math.min(30, Math.max(15, Number(stored.fontSize ?? DEFAULT_SETTINGS.fontSize))),
       lineHeight: Math.min(2.1, Math.max(1.25, Number(stored.lineHeight ?? DEFAULT_SETTINGS.lineHeight))),
+      hudEnabled: typeof stored.hudEnabled === 'boolean' ? stored.hudEnabled : DEFAULT_SETTINGS.hudEnabled,
+      tapZonesEnabled: typeof stored.tapZonesEnabled === 'boolean' ? stored.tapZonesEnabled : DEFAULT_SETTINGS.tapZonesEnabled,
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

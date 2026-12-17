@@ -115,6 +115,42 @@ export function SettingsSheet({ settings, onChange, onClose }: SettingsSheetProp
         </div>
 
         <div className="settings-group">
+          <span className="settings-label">{t('interfaceLabel')}</span>
+          <div className="settings-row toggle-row">
+            <div>
+              <span className="settings-label">{t('hudToggle')}</span>
+              <span className="settings-value">{t('hudToggleHint')}</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className={`switch ${settings.hudEnabled ? 'on' : ''}`}
+              aria-checked={settings.hudEnabled}
+              aria-label={t('hudToggle')}
+              onClick={() => onChange({ ...settings, hudEnabled: !settings.hudEnabled })}
+            >
+              <span className="switch-thumb" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="settings-row toggle-row">
+            <div>
+              <span className="settings-label">{t('tapZonesToggle')}</span>
+              <span className="settings-value">{t('tapZonesToggleHint')}</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className={`switch ${settings.tapZonesEnabled ? 'on' : ''}`}
+              aria-checked={settings.tapZonesEnabled}
+              aria-label={t('tapZonesToggle')}
+              onClick={() => onChange({ ...settings, tapZonesEnabled: !settings.tapZonesEnabled })}
+            >
+              <span className="switch-thumb" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-group">
           <span className="settings-label">{t('languageLabel')}</span>
           <div className="segmented-control">
             <button type="button" className={language === 'ru' ? 'selected' : ''} aria-pressed={language === 'ru'} onClick={() => setLanguage('ru')}>
