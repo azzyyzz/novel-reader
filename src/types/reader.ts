@@ -34,6 +34,8 @@ export interface BookRecord {
 export interface ReaderProgress {
   chapterIndex: number
   scrollRatio: number
+  /** Last known scroll ratio per chapter index, so returning to a chapter resumes it. */
+  positions: Record<number, number>
   bookmarks: number[]
   visited: number[]
   updatedAt: number
@@ -66,6 +68,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
 export const DEFAULT_PROGRESS: ReaderProgress = {
   chapterIndex: 0,
   scrollRatio: 0,
+  positions: {},
   bookmarks: [],
   visited: [],
   updatedAt: 0,

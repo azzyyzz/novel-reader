@@ -91,10 +91,11 @@ function readProgressMap(): Record<string, ReaderProgress> {
 
 export function getProgress(bookId: string): ReaderProgress {
   const progress = readProgressMap()[bookId]
-  if (!progress) return { ...DEFAULT_PROGRESS, bookmarks: [], visited: [] }
+  if (!progress) return { ...DEFAULT_PROGRESS, positions: {}, bookmarks: [], visited: [] }
   return {
     ...DEFAULT_PROGRESS,
     ...progress,
+    positions: progress.positions && typeof progress.positions === 'object' ? progress.positions : {},
     bookmarks: Array.isArray(progress.bookmarks) ? progress.bookmarks : [],
     visited: Array.isArray(progress.visited) ? progress.visited : [],
   }

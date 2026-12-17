@@ -31,7 +31,8 @@ src/
     Library.tsx           Book grid, import UI, install button, errors; gear icon opens
                           AppSettingsSheet (theme + language).
     AppSettingsSheet.tsx  Library settings sheet: app-wide theme (dark/light/sepia) + language.
-    Reader.tsx            (~530 lines) Chapter reading screen: scroll-position restore,
+    Reader.tsx            (~560 lines) Chapter reading screen: scroll-position restore with
+                          per-chapter saved positions (returning to a chapter resumes it),
                           theme application, internal EPUB link handling, bookmarks,
                           full-screen image viewer, reading HUD (chapter x/y, %, time
                           left), Wake Lock (screen stays on while reading). The chapter

@@ -67,6 +67,8 @@ export function Reader({
   const restoreRatioRef = useRef(initialProgress.chapterIndex === safeInitialChapter ? initialProgress.scrollRatio : 0)
   const restoringRef = useRef(true)
   const pendingFragmentRef = useRef<string | undefined>(undefined)
+  // Live per-chapter scroll positions, mirrored into progress on chapter switches.
+  const positionsRef = useRef<Record<number, number>>({ ...initialProgress.positions })
   // Full-screen layers that got a history entry, so the system back gesture closes them.
   const overlayRef = useRef<'chapters' | 'image' | null>(null)
   const lastScrollRef = useRef(0)
@@ -297,9 +299,16 @@ export function Reader({
       }
       return
     }
+    // Remember where the outgoing chapter was left, and resume the target chapter
+    // at its own saved position (unless a fragment link overrides it).
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+    const leavingRatio = Math.min(1, Math.max(0, window.scrollY / maxScroll))
+    positionsRef.current = { ...positionsRef.current, [chapterIndex]: leavingRatio }
+    updateProgress((current) => ({ ...current, positions: positionsRef.current }))
+    if (fragment === undefined) restoreRatioRef.current = positionsRef.current[nextIndex] ?? 0
     window.scrollTo({ top: 0, behavior: 'instant' })
     setChapterIndex(nextIndex)
-  }, [book.chapters.length, chapterIndex])
+  }, [book.chapters.length, chapterIndex, updateProgress])
 
   const toggleBookmark = (index = chapterIndex) => {
     const exists = progress.bookmarks.includes(index)
