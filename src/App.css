@@ -832,6 +832,128 @@
   user-select: none;
 }
 
+/* Full-text search */
+.search-panel {
+  min-height: 100dvh;
+  padding-top: calc(64px + env(safe-area-inset-top));
+  padding-bottom: calc(30px + env(safe-area-inset-bottom));
+  background: var(--surface-page);
+}
+
+.search-input-wrap {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  margin-right: 8px;
+  padding: 0 6px 0 14px;
+  gap: 10px;
+  color: var(--text-muted);
+  background: var(--surface-raised);
+  border-radius: 10px;
+}
+
+.search-input-wrap > svg {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.search-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: var(--text-heading);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: 16px;
+}
+
+.search-input-wrap input::placeholder {
+  color: var(--text-muted);
+}
+
+.search-input-wrap input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.search-clear {
+  flex-basis: 38px;
+  width: 38px;
+  height: 38px;
+  color: var(--text-muted);
+}
+
+.search-results {
+  width: min(100%, 840px);
+  margin: 0 auto;
+}
+
+.search-result {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 13px 18px;
+  gap: 6px;
+  color: var(--text-body);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid color-mix(in oklch, var(--text-heading) 8%, transparent);
+}
+
+.search-result:hover {
+  background: color-mix(in oklch, var(--text-heading) 5%, transparent);
+}
+
+.search-result-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.search-result-head strong {
+  overflow: hidden;
+  color: var(--text-heading);
+  font-size: 15px;
+  font-weight: 550;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-head small {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.search-snippet {
+  overflow: hidden;
+  font-size: 13.5px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-snippet mark,
+mark.search-hit {
+  padding: 0 1px;
+  color: #1c1a12;
+  background: #e8c25a;
+  border-radius: 2px;
+}
+
+.search-empty {
+  padding: 40px 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
 /* Sheets, dialogs, and feedback */
 .sheet-backdrop,
 .modal-backdrop {

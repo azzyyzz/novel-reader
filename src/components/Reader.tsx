@@ -17,6 +17,7 @@ import {
   Copy,
   Info,
   ListOrdered,
+  Search,
   Settings2,
   X,
 } from 'lucide-react'
@@ -25,6 +26,7 @@ import { saveProgress } from '@/lib/storage'
 import type { BookRecord, ParsedBook, ReaderProgress, ReaderSettings } from '@/types/reader'
 import { BookCover } from './BookCover'
 import { ChapterList } from './ChapterList'
+import { SearchPanel } from './SearchPanel'
 import { SettingsSheet } from './SettingsSheet'
 
 /** Assumed silent-reading speed for the time-left estimate (~150–170 wpm for fiction). */
@@ -56,21 +58,26 @@ export function Reader({
     chapterIndex: safeInitialChapter,
     visited: Array.from(new Set([...initialProgress.visited, safeInitialChapter])),
   })
-  const [view, setView] = useState<'reader' | 'chapters'>('reader')
+  const [view, setView] = useState<'reader' | 'chapters' | 'search'>('reader')
   const [controlsVisible, setControlsVisible] = useState(true)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [viewerImage, setViewerImage] = useState<{ src: string; alt: string } | null>(null)
   const [viewerZoomed, setViewerZoomed] = useState(false)
+  const [searchNonce, setSearchNonce] = useState(0)
   const [toast, setToast] = useState('')
   const contentRef = useRef<HTMLElement>(null)
   const restoreRatioRef = useRef(initialProgress.chapterIndex === safeInitialChapter ? initialProgress.scrollRatio : 0)
   const restoringRef = useRef(true)
   const pendingFragmentRef = useRef<string | undefined>(undefined)
+  // Search jump: pendingSearchRef suppresses the ratio restore; searchHitRef
+  // carries the query to the highlight effect (they settle in different frames).
+  const pendingSearchRef = useRef<string | undefined>(undefined)
+  const searchHitRef = useRef<string | undefined>(undefined)
   // Live per-chapter scroll positions, mirrored into progress on chapter switches.
   const positionsRef = useRef<Record<number, number>>({ ...initialProgress.positions })
   // Full-screen layers that got a history entry, so the system back gesture closes them.
-  const overlayRef = useRef<'chapters' | 'image' | null>(null)
+  const overlayRef = useRef<'chapters' | 'image' | 'search' | null>(null)
   const lastScrollRef = useRef(0)
   const lastSaveRef = useRef(0)
   const chapter = book.chapters[chapterIndex]
@@ -125,6 +132,9 @@ export function Reader({
         pendingFragmentRef.current = undefined
         const safe = original.replace(/[^a-zA-Z0-9_-]/g, '-')
         document.getElementById(`epub-${chapterIndex}-${safe}`)?.scrollIntoView({ block: 'start' })
+      } else if (pendingSearchRef.current) {
+        // A search jump owns the scroll; the highlight effect scrolls to the hit.
+        pendingSearchRef.current = undefined
       } else {
         const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
         window.scrollTo({ top: Math.min(maxScroll, Math.max(0, restoreRatioRef.current * maxScroll)), behavior: 'instant' })
@@ -203,8 +213,8 @@ export function Reader({
       const overlay = overlayRef.current
       if (!overlay) return
       overlayRef.current = null
-      if (overlay === 'chapters') setView('reader')
-      else setViewerImage(null)
+      if (overlay === 'image') setViewerImage(null)
+      else setView('reader')
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -225,6 +235,22 @@ export function Reader({
 
   const closeChapterList = useCallback(() => {
     if (overlayRef.current === 'chapters') {
+      overlayRef.current = null
+      window.history.back()
+    }
+    setView('reader')
+  }, [])
+
+  const openSearch = () => {
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+    restoreRatioRef.current = Math.min(1, Math.max(0, window.scrollY / maxScroll))
+    window.history.pushState({ novelReaderOverlay: 'search' }, '')
+    overlayRef.current = 'search'
+    setView('search')
+  }
+
+  const closeSearch = useCallback(() => {
+    if (overlayRef.current === 'search') {
       overlayRef.current = null
       window.history.back()
     }
@@ -284,6 +310,37 @@ export function Reader({
     }
   }, [])
 
+  // After a search jump, wraps the first occurrence in a <mark> and scrolls to it.
+  useEffect(() => {
+    if (view !== 'reader') return
+    const query = searchHitRef.current
+    if (!query) return
+    searchHitRef.current = undefined
+    const frame = requestAnimationFrame(() => {
+      const root = contentRef.current
+      if (!root) return
+      const needle = query.toLowerCase()
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      let node = walker.nextNode()
+      while (node) {
+        const text = node.textContent ?? ''
+        const at = text.toLowerCase().indexOf(needle)
+        if (at >= 0) {
+          const range = document.createRange()
+          range.setStart(node, at)
+          range.setEnd(node, at + needle.length)
+          const mark = document.createElement('mark')
+          mark.className = 'search-hit'
+          range.surroundContents(mark)
+          mark.scrollIntoView({ block: 'center' })
+          break
+        }
+        node = walker.nextNode()
+      }
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [chapterIndex, view, searchNonce])
+
   const goToChapter = useCallback((index: number, fragment?: string) => {
     const nextIndex = Math.min(book.chapters.length - 1, Math.max(0, index))
     restoreRatioRef.current = 0
@@ -309,6 +366,14 @@ export function Reader({
     window.scrollTo({ top: 0, behavior: 'instant' })
     setChapterIndex(nextIndex)
   }, [book.chapters.length, chapterIndex, updateProgress])
+
+  const handleSearchSelect = (index: number, query: string) => {
+    pendingSearchRef.current = query
+    searchHitRef.current = query
+    setSearchNonce((nonce) => nonce + 1)
+    closeSearch()
+    if (index !== chapterIndex) goToChapter(index)
+  }
 
   const toggleBookmark = (index = chapterIndex) => {
     const exists = progress.bookmarks.includes(index)
@@ -418,6 +483,14 @@ export function Reader({
     '--reader-line-height': settings.lineHeight,
   } as CSSProperties
 
+  if (view === 'search') {
+    return (
+      <div className={`reader-app theme-${settings.theme}`}>
+        <SearchPanel book={book} onBack={closeSearch} onSelect={handleSearchSelect} />
+      </div>
+    )
+  }
+
   if (view === 'chapters') {
     return (
       <div className={`reader-app theme-${settings.theme}`}>
@@ -446,6 +519,9 @@ export function Reader({
           <strong>{book.seriesTitle ?? book.title}</strong>
           <span>{subtitle}</span>
         </div>
+        <button className="icon-button topbar-action" type="button" onClick={openSearch} aria-label={t('searchBook')} title={t('searchBook')}>
+          <Search aria-hidden="true" />
+        </button>
         <button className="icon-button topbar-action" type="button" onClick={copyChapter} aria-label={t('copyChapter')} title={t('copyChapter')}>
           <Copy aria-hidden="true" />
         </button>

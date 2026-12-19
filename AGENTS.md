@@ -31,14 +31,17 @@ src/
     Library.tsx           Book grid, import UI, install button, errors; gear icon opens
                           AppSettingsSheet (theme + language).
     AppSettingsSheet.tsx  Library settings sheet: app-wide theme (dark/light/sepia) + language.
-    Reader.tsx            (~560 lines) Chapter reading screen: scroll-position restore with
+    Reader.tsx            (~600 lines) Chapter reading screen: scroll-position restore with
                           per-chapter saved positions (returning to a chapter resumes it),
                           theme application, internal EPUB link handling, bookmarks,
                           full-screen image viewer, reading HUD (chapter x/y, %, time
                           left), Wake Lock (screen stays on while reading). The chapter
-                          list and image viewer push a history entry so the system back
-                          gesture closes them.
+                          list, search panel and image viewer push a history entry so the
+                          system back gesture closes them.
     ChapterList.tsx       Sortable chapter list with visited/current state.
+    SearchPanel.tsx       Full-text search across all chapters (search.ts engine, debounced,
+                          match counts + snippets); selecting a result jumps to the chapter
+                          and highlights/scrolls to the first hit.
     SettingsSheet.tsx     Theme (dark/light/sepia), font, size, line-height, alignment,
                           interface toggles (HUD strip, tap zones — both default on).
     BookCover.tsx         Cover rendering from Blob.
@@ -58,6 +61,9 @@ src/
                           for heading-less files.
     parse.ts              Format dispatcher: isSupportedFile(), parseBook() routes by
                           extension (.epub/.fb2/.txt), SUPPORTED_FORMATS accept list.
+    search.ts             Full-text search engine: chapter text extraction cached per book
+                          (WeakMap), case-insensitive match counting, result snippets with
+                          hit offsets. MIN_QUERY_LENGTH = 2, max 60 chapter results.
     storage.ts            IndexedDB (`mobile-novel-reader` DB, `books` store) for BookRecord
                           incl. the file Blob + cover; localStorage keys
                           `mobile-novel-reader:settings` and `:progress` for settings and

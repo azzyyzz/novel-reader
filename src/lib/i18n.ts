@@ -74,6 +74,11 @@ const ru = {
   hudToggleHint: 'Глава, прогресс и оставшееся время внизу экрана',
   tapZonesToggle: 'Зоны касания',
   tapZonesToggleHint: 'Касания левого и правого края экрана листают главы',
+  searchBook: 'Поиск по книге',
+  searchPlaceholder: 'Искать текст…',
+  clearSearch: 'Очистить поиск',
+  searchNoResults: 'Ничего не найдено',
+  searchTooShort: 'Введите хотя бы 2 символа',
   bookInfoKicker: 'ИНФОРМАЦИЯ О КНИГЕ',
   currentSection: 'Текущий раздел',
   readPercent: 'Прочитано',
@@ -184,6 +189,11 @@ const en: Record<TranslationKey, string> = {
   hudToggleHint: 'Chapter, progress, and time left at the bottom of the screen',
   tapZonesToggle: 'Tap zones',
   tapZonesToggleHint: 'Tap the left or right edge of the screen to flip chapters',
+  searchBook: 'Search in book',
+  searchPlaceholder: 'Search text…',
+  clearSearch: 'Clear search',
+  searchNoResults: 'No matches found',
+  searchTooShort: 'Type at least 2 characters',
   bookInfoKicker: 'BOOK INFORMATION',
   currentSection: 'Current section',
   readPercent: 'Read',
@@ -270,6 +280,16 @@ export function formatSections(count: number): string {
   if (mod10 === 1 && mod100 !== 11) return `${count} раздел`
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} раздела`
   return `${count} разделов`
+}
+
+/** "N совпадение/совпадения/совпадений" or "N match(es)" in the current language. */
+export function formatMatches(count: number): string {
+  if (currentLanguage === 'en') return `${count} ${count === 1 ? 'match' : 'matches'}`
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return `${count} совпадение`
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} совпадения`
+  return `${count} совпадений`
 }
 
 function subscribe(listener: () => void): () => void {
