@@ -129,6 +129,16 @@ export default function App() {
     }
   }
 
+  const updateBook = async (book: BookRecord) => {
+    try {
+      await saveBook(book)
+      await refreshBooks()
+    } catch {
+      setError(t('errorStorage'))
+      throw new Error('Update failed')
+    }
+  }
+
   const updateSettings = (next: ReaderSettings) => {
     setSettings(next)
     saveSettings(next)
@@ -170,6 +180,7 @@ export default function App() {
       onImport={importBook}
       onOpen={openBook}
       onDelete={removeBook}
+      onUpdateBook={updateBook}
     />
   )
 }

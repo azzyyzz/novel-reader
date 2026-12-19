@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, Download, Plus, Settings2, Trash2, Upload, X } from 'lucide-react'
+import { BookOpen, Check, ChevronDown, Download, Folder, Plus, Settings2, Trash2, Upload, X } from 'lucide-react'
 import { formatBookCount, formatSections, useLanguage, useT } from '@/lib/i18n'
 import { detectSeriesFromTitle, normalizeSeriesKey } from '@/lib/series'
 import { getProgress } from '@/lib/storage'
@@ -18,7 +18,11 @@ interface LibraryProps {
   onImport: (file: File) => void
   onOpen: (book: BookRecord) => void
   onDelete: (book: BookRecord) => Promise<void>
+  onUpdateBook: (book: BookRecord) => Promise<void>
 }
+
+/** Folder filter: everything, books without a folder, or one concrete folder. */
+type FolderFilter = { type: 'all' } | { type: 'none' } | { type: 'folder'; name: string }
 
 interface SeriesGroup {
   key: string
@@ -50,6 +54,7 @@ export function Library({
   onImport,
   onOpen,
   onDelete,
+  onUpdateBook,
 }: LibraryProps) {
   const t = useT()
   const language = useLanguage()
@@ -58,15 +63,41 @@ export function Library({
   const [pendingDelete, setPendingDelete] = useState<BookRecord>()
   const [deleting, setDeleting] = useState(false)
   const [expandedSeries, setExpandedSeries] = useState<Set<string>>(new Set())
+  const [folderFilter, setFolderFilter] = useState<FolderFilter>({ type: 'all' })
+  const [folderEdit, setFolderEdit] = useState<BookRecord>()
+  const [newFolderName, setNewFolderName] = useState('')
+
+  // Folders are derived from the books themselves; assigning a new name creates one.
+  const folders = useMemo(() => {
+    const names = new Set<string>()
+    for (const book of books) {
+      if (book.folder) names.add(book.folder)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b))
+  }, [books])
+
+  // A filter pointing at a folder that no longer exists falls back to "all".
+  const effectiveFilter: FolderFilter = useMemo(
+    () => (folderFilter.type === 'folder' && !folders.includes(folderFilter.name)
+      ? { type: 'all' }
+      : folderFilter),
+    [folderFilter, folders],
+  )
+
+  const visibleBooks = useMemo(() => {
+    if (effectiveFilter.type === 'all') return books
+    if (effectiveFilter.type === 'none') return books.filter((book) => !book.folder)
+    return books.filter((book) => book.folder === effectiveFilter.name)
+  }, [books, effectiveFilter])
 
   // Books sharing a series (by metadata or title heuristic) collapse into one card;
   // a series with a single volume renders as a normal book.
   const items = useMemo<LibraryItem[]>(() => {
     if (!settings.groupSeriesEnabled) {
-      return books.map((book) => ({ type: 'book' as const, book, recent: book.lastOpenedAt }))
+      return visibleBooks.map((book) => ({ type: 'book' as const, book, recent: book.lastOpenedAt }))
     }
     const bySeries = new Map<string, { title: string; books: SeriesGroup['books'] }>()
-    for (const book of books) {
+    for (const book of visibleBooks) {
       // Records imported before series fields existed fall back to title detection.
       const detected = book.seriesTitle === undefined || book.volumeIndex === undefined
         ? detectSeriesFromTitle(book.title)
@@ -89,7 +120,7 @@ export function Library({
       entry.books.forEach(({ book }) => groupedIds.add(book.id))
       groups.push({ key, title: entry.title, books: entry.books })
     }
-    const result: LibraryItem[] = books
+    const result: LibraryItem[] = visibleBooks
       .filter((book) => !groupedIds.has(book.id))
       .map((book) => ({ type: 'book' as const, book, recent: book.lastOpenedAt }))
     for (const group of groups) {
@@ -101,7 +132,7 @@ export function Library({
     }
     result.sort((a, b) => b.recent - a.recent)
     return result
-  }, [books, settings.groupSeriesEnabled])
+  }, [visibleBooks, settings.groupSeriesEnabled])
 
   const toggleSeries = (key: string) => {
     setExpandedSeries((current) => {
@@ -125,6 +156,15 @@ export function Library({
     return () => window.removeEventListener('keydown', closeOnEscape)
   }, [pendingDelete])
 
+  useEffect(() => {
+    if (!folderEdit) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFolderEdit(undefined)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [folderEdit])
+
   const confirmDelete = async () => {
     if (!pendingDelete) return
     setDeleting(true)
@@ -133,6 +173,19 @@ export function Library({
       setPendingDelete(undefined)
     } finally {
       setDeleting(false)
+    }
+  }
+
+  const assignFolder = async (book: BookRecord, folder: string | undefined) => {
+    const next = { ...book }
+    if (folder) next.folder = folder
+    else delete next.folder
+    try {
+      await onUpdateBook(next)
+      setFolderEdit(undefined)
+      setNewFolderName('')
+    } catch {
+      // App surfaces the storage error; keep the dialog open so the choice is not lost.
     }
   }
 
@@ -147,6 +200,16 @@ export function Library({
             <span>{formatSections(book.chapterCount)} · {percent}%</span>
             <span className="continue-reading">{hasProgress ? t('continueReading') : t('startReading')}</span>
           </span>
+        </button>
+        <button
+          className={`icon-button folder-book-button ${book.folder ? 'assigned' : ''}`}
+          type="button"
+          aria-label={t('changeFolderAria', { title: book.title })}
+          title={book.folder ?? t('changeFolderTitle')}
+          onClick={() => { setFolderEdit(book); setNewFolderName('') }}
+          disabled={busy}
+        >
+          <Folder aria-hidden="true" />
         </button>
         <button
           className="icon-button delete-book-button"
@@ -259,8 +322,39 @@ export function Library({
         <section className="library-content" aria-label={t('importedBooks')}>
           <div className="library-section-heading">
             <span>{t('myBooks')}</span>
-            <span>{books.length}</span>
+            <span>{visibleBooks.length}</span>
           </div>
+          {folders.length > 0 && (
+            <div className="folder-chips" role="group" aria-label={t('foldersLabel')}>
+              <button
+                type="button"
+                className={`folder-chip ${effectiveFilter.type === 'all' ? 'selected' : ''}`}
+                aria-pressed={effectiveFilter.type === 'all'}
+                onClick={() => setFolderFilter({ type: 'all' })}
+              >
+                {t('allBooks')}
+              </button>
+              <button
+                type="button"
+                className={`folder-chip ${effectiveFilter.type === 'none' ? 'selected' : ''}`}
+                aria-pressed={effectiveFilter.type === 'none'}
+                onClick={() => setFolderFilter({ type: 'none' })}
+              >
+                {t('unsorted')}
+              </button>
+              {folders.map((folder) => (
+                <button
+                  key={folder}
+                  type="button"
+                  className={`folder-chip ${effectiveFilter.type === 'folder' && effectiveFilter.name === folder ? 'selected' : ''}`}
+                  aria-pressed={effectiveFilter.type === 'folder' && effectiveFilter.name === folder}
+                  onClick={() => setFolderFilter({ type: 'folder', name: folder })}
+                >
+                  {folder}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="book-list">
             {items.map((item) => item.type === 'book' ? renderBook(item.book) : renderGroup(item.group))}
           </div>
@@ -290,6 +384,63 @@ export function Library({
           onChange={onSettingsChange}
           onClose={() => setSettingsOpen(false)}
         />
+      )}
+
+      {folderEdit && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setFolderEdit(undefined)}>
+          <section
+            className="confirm-dialog folder-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="folder-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button className="icon-button dialog-close" type="button" aria-label={t('close')} onClick={() => setFolderEdit(undefined)}>
+              <X aria-hidden="true" />
+            </button>
+            <Folder className="dialog-symbol" aria-hidden="true" />
+            <h2 id="folder-title">{t('folderDialogTitle', { title: folderEdit.title })}</h2>
+            <div className="folder-options">
+              <button
+                type="button"
+                className={`folder-option ${!folderEdit.folder ? 'current' : ''}`}
+                onClick={() => assignFolder(folderEdit, undefined)}
+              >
+                <span>{t('unsorted')}</span>
+                {!folderEdit.folder && <Check aria-hidden="true" />}
+              </button>
+              {folders.map((folder) => (
+                <button
+                  key={folder}
+                  type="button"
+                  className={`folder-option ${folderEdit.folder === folder ? 'current' : ''}`}
+                  onClick={() => assignFolder(folderEdit, folder)}
+                >
+                  <span>{folder}</span>
+                  {folderEdit.folder === folder && <Check aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+            <form
+              className="folder-new-row"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const name = newFolderName.trim()
+                if (name) void assignFolder(folderEdit, name)
+              }}
+            >
+              <input
+                type="text"
+                value={newFolderName}
+                maxLength={60}
+                placeholder={t('newFolderPlaceholder')}
+                aria-label={t('newFolderPlaceholder')}
+                onChange={(event) => setNewFolderName(event.target.value)}
+              />
+              <button type="submit" disabled={!newFolderName.trim()}>{t('addFolder')}</button>
+            </form>
+          </section>
+        </div>
       )}
 
       {pendingDelete && (

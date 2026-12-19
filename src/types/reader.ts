@@ -33,6 +33,8 @@ export interface BookRecord {
   seriesTitle?: string
   volumeIndex?: number
   volumeLabel?: string
+  /** User-assigned folder name; absent means the book is unsorted. */
+  folder?: string
 }
 
 export interface ReaderProgress {
