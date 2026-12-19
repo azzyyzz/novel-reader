@@ -89,6 +89,9 @@ export default function App() {
         chapterCount: parsed.chapters.length,
         addedAt: now,
         lastOpenedAt: now,
+        seriesTitle: parsed.seriesTitle,
+        volumeIndex: parsed.volumeIndex,
+        volumeLabel: parsed.volumeLabel,
       }
       await saveBook(record)
       await openParsedBook(record, parsed)

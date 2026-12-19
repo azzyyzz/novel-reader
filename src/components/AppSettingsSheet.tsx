@@ -60,6 +60,25 @@ export function AppSettingsSheet({ settings, onChange, onClose }: AppSettingsShe
         </div>
 
         <div className="settings-group">
+          <div className="settings-row toggle-row">
+            <div>
+              <span className="settings-label">{t('groupSeries')}</span>
+              <span className="settings-value">{t('groupSeriesHint')}</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className={`switch ${settings.groupSeriesEnabled ? 'on' : ''}`}
+              aria-checked={settings.groupSeriesEnabled}
+              aria-label={t('groupSeries')}
+              onClick={() => onChange({ ...settings, groupSeriesEnabled: !settings.groupSeriesEnabled })}
+            >
+              <span className="switch-thumb" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-group">
           <span className="settings-label">{t('languageLabel')}</span>
           <div className="segmented-control">
             <button type="button" className={language === 'ru' ? 'selected' : ''} aria-pressed={language === 'ru'} onClick={() => setLanguage('ru')}>

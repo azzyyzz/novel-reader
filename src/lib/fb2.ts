@@ -1,5 +1,6 @@
 import { cleanTitle, elements, parseDocument } from './epub'
 import { t } from './i18n'
+import { detectSeriesFromTitle } from './series'
 import type { Chapter, ParsedBook } from '@/types/reader'
 
 interface BinaryImage {
@@ -189,8 +190,17 @@ export async function parseFb2(file: Blob, fileName = 'book.fb2'): Promise<Parse
   const cover = (declaredCover ? binaries.get(declaredCover) : undefined) ?? Array.from(binaries.values())[0]
 
   const firstChapter = chapters.findIndex((chapter) => /^(?:Глава|Chapter)\s+\d+/i.test(chapter.title))
+  const title = cleanTitle(rawTitle, fileName)
+  // FB2 title-info can declare the series via <sequence name="…" number="…">.
+  const sequence = elements(titleInfo, 'sequence')[0]
+  const sequenceNumberRaw = sequence?.getAttribute('number')?.trim()
+  const sequenceNumber = sequenceNumberRaw ? Number(sequenceNumberRaw) : NaN
+  const detected = detectSeriesFromTitle(title)
   return {
-    title: cleanTitle(rawTitle, fileName),
+    title,
+    seriesTitle: sequence?.getAttribute('name')?.trim() || detected.seriesTitle,
+    volumeIndex: Number.isFinite(sequenceNumber) ? sequenceNumber : detected.volumeIndex,
+    volumeLabel: title.match(/Том\s+\d+/i)?.[0] ?? detected.volumeLabel,
     author,
     language,
     format: 'FB2',

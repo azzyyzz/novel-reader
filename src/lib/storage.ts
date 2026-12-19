@@ -71,6 +71,7 @@ export function getSettings(): ReaderSettings {
       lineHeight: Math.min(2.1, Math.max(1.25, Number(stored.lineHeight ?? DEFAULT_SETTINGS.lineHeight))),
       hudEnabled: typeof stored.hudEnabled === 'boolean' ? stored.hudEnabled : DEFAULT_SETTINGS.hudEnabled,
       tapZonesEnabled: typeof stored.tapZonesEnabled === 'boolean' ? stored.tapZonesEnabled : DEFAULT_SETTINGS.tapZonesEnabled,
+      groupSeriesEnabled: typeof stored.groupSeriesEnabled === 'boolean' ? stored.groupSeriesEnabled : DEFAULT_SETTINGS.groupSeriesEnabled,
     }
   } catch {
     return { ...DEFAULT_SETTINGS }

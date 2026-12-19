@@ -264,6 +264,52 @@
   background: #3a282c;
 }
 
+.series-group {
+  border-bottom: 1px solid #303033;
+}
+
+.series-group .library-book {
+  border-bottom: 0;
+}
+
+.series-toggle {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: 8px;
+  color: #858588;
+  transition: transform 0.2s ease;
+}
+
+.series-toggle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.series-toggle.open {
+  transform: rotate(180deg);
+}
+
+.series-volumes {
+  padding-left: 20px;
+}
+
+.series-volumes .library-book {
+  min-height: 96px;
+  border-top: 1px solid #29292c;
+}
+
+.series-volumes .book-open-button {
+  min-height: 96px;
+}
+
+.series-volumes .book-cover {
+  flex-basis: 52px;
+  width: 52px;
+  height: 70px;
+}
+
 .secondary-import,
 .install-action {
   width: 100%;
@@ -1544,6 +1590,22 @@ mark.search-hit {
   border-bottom-color: #dedad1;
 }
 
+[data-app-theme='light'] .series-group {
+  border-bottom-color: #dedad1;
+}
+
+[data-app-theme='light'] .series-group .library-book {
+  border-bottom-color: transparent;
+}
+
+[data-app-theme='light'] .series-toggle {
+  color: #7b7b7f;
+}
+
+[data-app-theme='light'] .series-volumes .library-book {
+  border-top-color: #e7e3da;
+}
+
 [data-app-theme='light'] .book-cover {
   color: #8d8d91;
   background: #e7e4dc;
@@ -1856,6 +1918,22 @@ mark.search-hit {
 
 [data-app-theme='sepia'] .library-book {
   border-bottom-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .series-group {
+  border-bottom-color: #d8c8a6;
+}
+
+[data-app-theme='sepia'] .series-group .library-book {
+  border-bottom-color: transparent;
+}
+
+[data-app-theme='sepia'] .series-toggle {
+  color: #94866a;
+}
+
+[data-app-theme='sepia'] .series-volumes .library-book {
+  border-top-color: #dccb9f;
 }
 
 [data-app-theme='sepia'] .book-cover {

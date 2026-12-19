@@ -74,6 +74,9 @@ const ru = {
   hudToggleHint: 'Глава, прогресс и оставшееся время внизу экрана',
   tapZonesToggle: 'Зоны касания',
   tapZonesToggleHint: 'Касания левого и правого края экрана листают главы',
+  groupSeries: 'Группировать по сериям',
+  groupSeriesHint: 'Тома одной серии объединяются в одну карточку в библиотеке',
+  seriesToggleAria: 'Показать или скрыть тома серии «{title}»',
   searchBook: 'Поиск по книге',
   searchPlaceholder: 'Искать текст…',
   clearSearch: 'Очистить поиск',
@@ -189,6 +192,9 @@ const en: Record<TranslationKey, string> = {
   hudToggleHint: 'Chapter, progress, and time left at the bottom of the screen',
   tapZonesToggle: 'Tap zones',
   tapZonesToggleHint: 'Tap the left or right edge of the screen to flip chapters',
+  groupSeries: 'Group by series',
+  groupSeriesHint: 'Volumes of the same series are combined into one card in the library',
+  seriesToggleAria: 'Show or hide the volumes of “{title}”',
   searchBook: 'Search in book',
   searchPlaceholder: 'Search text…',
   clearSearch: 'Clear search',
@@ -290,6 +296,16 @@ export function formatMatches(count: number): string {
   if (mod10 === 1 && mod100 !== 11) return `${count} совпадение`
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} совпадения`
   return `${count} совпадений`
+}
+
+/** "N книга/книги/книг" or "N book(s)" in the current language. */
+export function formatBookCount(count: number): string {
+  if (currentLanguage === 'en') return `${count} ${count === 1 ? 'book' : 'books'}`
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return `${count} книга`
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} книги`
+  return `${count} книг`
 }
 
 function subscribe(listener: () => void): () => void {

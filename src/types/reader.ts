@@ -10,6 +10,7 @@ export type BookFormat = 'EPUB' | 'FB2' | 'TXT'
 export interface ParsedBook {
   title: string
   seriesTitle?: string
+  volumeIndex?: number
   volumeLabel?: string
   author: string
   language: string
@@ -29,6 +30,9 @@ export interface BookRecord {
   chapterCount: number
   addedAt: number
   lastOpenedAt: number
+  seriesTitle?: string
+  volumeIndex?: number
+  volumeLabel?: string
 }
 
 export interface ReaderProgress {
@@ -53,6 +57,7 @@ export interface ReaderSettings {
   align: ReaderAlign
   hudEnabled: boolean
   tapZonesEnabled: boolean
+  groupSeriesEnabled: boolean
 }
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
@@ -63,6 +68,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   align: 'left',
   hudEnabled: true,
   tapZonesEnabled: true,
+  groupSeriesEnabled: true,
 }
 
 export const DEFAULT_PROGRESS: ReaderProgress = {

@@ -28,9 +28,12 @@ src/
                           EPUB import (max 150 MB, .epub only), book open/delete, settings,
                           and the beforeinstallprompt PWA install flow.
   components/
-    Library.tsx           Book grid, import UI, install button, errors; gear icon opens
-                          AppSettingsSheet (theme + language).
-    AppSettingsSheet.tsx  Library settings sheet: app-wide theme (dark/light/sepia) + language.
+    Library.tsx           Book list, import UI, install button, errors; gear icon opens
+                          AppSettingsSheet (theme + language). Volumes of one series
+                          collapse into an expandable series card when
+                          settings.groupSeriesEnabled is on (series.ts detection).
+    AppSettingsSheet.tsx  Library settings sheet: app-wide theme (dark/light/sepia),
+                          series-grouping switch, language.
     Reader.tsx            (~600 lines) Chapter reading screen: scroll-position restore with
                           per-chapter saved positions (returning to a chapter resumes it),
                           theme application, internal EPUB link handling, bookmarks,
@@ -51,14 +54,20 @@ src/
                           spine files are split at navigation fragment anchors (chapter href =
                           file#fragment, in-file #fragment links become reader navigation);
                           HTML sanitization (strips scripts/forms/iframes/handlers/unsafe
-                          links); resource loading (images) on demand. Exports shared helpers
+                          links); resource loading (images) on demand. Series metadata
+                          from calibre:series / belongs-to-collection (EPUB3) with title
+                          heuristic fallback. Exports shared helpers
                           (parseDocument, elements, cleanTitle) used by the other parsers.
-    fb2.ts                FB2 (FictionBook XML) parsing: title-info metadata, sections →
-                          chapters, inline/block element conversion to safe HTML, cover and
-                          images from <binary> elements, Windows-1251/declared encodings.
+    fb2.ts                FB2 (FictionBook XML) parsing: title-info metadata (incl. series
+                          from <sequence name/number>), sections → chapters, inline/block
+                          element conversion to safe HTML, cover and images from <binary>
+                          elements, Windows-1251/declared encodings.
     txt.ts                TXT parsing: UTF-8 → Windows-1251 decoding fallback, heading
                           detection (Глава/Chapter/Часть/Part), size-based section chunking
                           for heading-less files.
+    series.ts             Series detection shared by all parsers: volume markers in titles
+                          (Том/Volume/Vol/Книга/Часть N) → seriesTitle + volumeIndex +
+                          volumeLabel, and normalizeSeriesKey() for library grouping.
     parse.ts              Format dispatcher: isSupportedFile(), parseBook() routes by
                           extension (.epub/.fb2/.txt), SUPPORTED_FORMATS accept list.
     search.ts             Full-text search engine: chapter text extraction cached per book
@@ -93,7 +102,8 @@ Path alias: `@` → `src/` (see `vite.config.ts`, `tsconfig.app.json`).
 - **One unified theme (dark/light/sepia)** stored in `ReaderSettings.theme`; `applyAppTheme()` in `src/lib/appTheme.ts` applies it to `<html data-app-theme>` and the `theme-color` meta, so the library, reader, and dialogs always share it. Light/sepia colors are `[data-app-theme='light'|'sepia']` overrides in `App.css` + variable blocks in `index.css`. The reader keeps `.reader-app.theme-*` blocks scoped to reading content.
 - React 19 + function components + hooks only; TypeScript strict; no `any` leaks — type via `src/types/reader.ts`.
 - Styling: Tailwind utilities; shadcn-style Radix UI primitives are available as dependencies (see `components.json`), though current components are hand-rolled.
-- Reader settings are clamped on load (`fontSize` 15–30, `lineHeight` 1.25–2.1; default font size 16) — keep validation in `getSettings`, not in components.
+- Reader settings are clamped on load (`fontSize` 15–30, `lineHeight` 1.25–2.1; default font size 16) — keep validation in `getSettings`, not in components. New boolean settings (e.g. `groupSeriesEnabled`) get a typeof-guard there too.
+- `BookRecord` carries optional `seriesTitle` / `volumeIndex` / `volumeLabel` copied from `ParsedBook` at import; the Library re-runs `detectSeriesFromTitle` as a fallback for books imported before these fields existed.
 - State model: books live in IndexedDB; progress/settings/language/theme in localStorage. Storage failures surface as localized error strings via the `error` state in `App.tsx`.
 
 ## Content policy (strict)

@@ -1,5 +1,6 @@
 import JSZip from 'jszip'
 import { t } from '@/lib/i18n'
+import { detectSeriesFromTitle } from '@/lib/series'
 import type { Chapter, ParsedBook } from '@/types/reader'
 
 const XML = 'application/xml'
@@ -227,7 +228,34 @@ export async function parseEpub(file: Blob, fileName = 'book.epub'): Promise<Par
   const rawAuthor = firstText(opf, 'creator')
   const author = /^python-docx$/i.test(rawAuthor) ? '' : rawAuthor
   const language = firstText(opf, 'language')
-  const volumeLabel = title.match(/Том\s+\d+/i)?.[0]
+
+  // Series metadata: calibre convention (EPUB2) and belongs-to-collection (EPUB3).
+  const metas = elements(opf, 'meta')
+  const calibreSeries = metas.find((meta) => meta.getAttribute('name') === 'calibre:series')
+    ?.getAttribute('content')?.trim() || undefined
+  const calibreIndexRaw = metas.find((meta) => meta.getAttribute('name') === 'calibre:series_index')
+    ?.getAttribute('content')?.trim()
+  const calibreIndex = calibreIndexRaw ? Number(calibreIndexRaw) : NaN
+  let collectionSeries: string | undefined
+  let collectionIndex: number | undefined
+  for (const meta of metas) {
+    if (meta.getAttribute('property') !== 'belongs-to-collection') continue
+    const id = meta.getAttribute('id')
+    const name = meta.textContent?.trim()
+    if (!id || !name) continue
+    const refines = metas.filter((candidate) => candidate.getAttribute('refines') === `#${id}`)
+    const collectionType = refines.find((candidate) => candidate.getAttribute('property') === 'collection-type')
+      ?.textContent?.trim()
+    if (collectionType && collectionType !== 'series') continue
+    collectionSeries = name
+    const position = refines.find((candidate) => candidate.getAttribute('property') === 'group-position')
+      ?.textContent?.trim()
+    if (position) {
+      const parsed = Number(position)
+      if (Number.isFinite(parsed)) collectionIndex = parsed
+    }
+    break
+  }
 
   const navigationByPath = new Map<string, NavigationEntry[]>()
   const navItem = Array.from(manifest.values()).find((item) =>
@@ -341,14 +369,21 @@ export async function parseEpub(file: Blob, fileName = 'book.epub'): Promise<Par
     cover = cover.slice(0, cover.size, mimeForPath(coverItem.path, coverItem.mediaType))
   }
 
-  const seriesTitle = /^Том\s+\d+/i.test(title) && /Повелитель\s+Тайн/i.test(openingText)
-    ? 'Повелитель тайн'
-    : undefined
+  const detected = detectSeriesFromTitle(title)
+  const seriesTitle = calibreSeries
+    ?? collectionSeries
+    ?? (/^Том\s+\d+/i.test(title) && /Повелитель\s+Тайн/i.test(openingText) ? 'Повелитель тайн' : undefined)
+    ?? detected.seriesTitle
+  const volumeIndex = Number.isFinite(calibreIndex)
+    ? calibreIndex
+    : collectionIndex ?? detected.volumeIndex
+  const volumeLabel = title.match(/Том\s+\d+/i)?.[0] ?? detected.volumeLabel
   const firstChapter = chapters.findIndex((chapter) => /^(?:Глава|Chapter)\s+\d+/i.test(chapter.title))
 
   return {
     title,
     seriesTitle,
+    volumeIndex,
     volumeLabel,
     author,
     language,

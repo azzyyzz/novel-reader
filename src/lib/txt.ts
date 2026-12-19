@@ -1,5 +1,6 @@
 import { cleanTitle } from './epub'
 import { t } from './i18n'
+import { detectSeriesFromTitle } from './series'
 import type { Chapter, ParsedBook } from '@/types/reader'
 
 const CHUNK_SIZE = 150_000
@@ -93,8 +94,13 @@ export async function parseTxt(file: Blob, fileName = 'book.txt'): Promise<Parse
     : splitBySize(raw[0].paragraphs)
 
   const firstChapter = chapters.findIndex((chapter) => /^(?:Глава|Chapter)\s+\d+/i.test(chapter.title))
+  const title = cleanTitle('', fileName)
+  const detected = detectSeriesFromTitle(title)
   return {
-    title: cleanTitle('', fileName),
+    title,
+    seriesTitle: detected.seriesTitle,
+    volumeIndex: detected.volumeIndex,
+    volumeLabel: detected.volumeLabel,
     author: '',
     language: '',
     format: 'TXT',
