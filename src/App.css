@@ -168,6 +168,7 @@
 
 .library-section-heading {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   padding: 0 4px 10px;
   color: #98989b;
@@ -175,6 +176,26 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.07em;
+}
+
+.library-heading-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.library-sort {
+  max-width: 180px;
+  min-height: 28px;
+  padding: 0 6px;
+  color: #b5b5b8;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: normal;
+  background: #1c1c1e;
+  border: 1px solid #3b3b3e;
+  border-radius: 6px;
 }
 
 .book-list {
@@ -1685,6 +1706,12 @@ mark.search-hit {
   color: #737377;
 }
 
+[data-app-theme='light'] .library-sort {
+  color: #5c5c60;
+  background: #f5f3ee;
+  border-color: #d6d2c9;
+}
+
 [data-app-theme='light'] .book-list {
   border-top-color: #dedad1;
 }
@@ -2061,6 +2088,12 @@ mark.search-hit {
 
 [data-app-theme='sepia'] .library-section-heading {
   color: #75674c;
+}
+
+[data-app-theme='sepia'] .library-sort {
+  color: #6b5c40;
+  background: #f4ecd9;
+  border-color: #c9b891;
 }
 
 [data-app-theme='sepia'] .book-list {

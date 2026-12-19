@@ -14,7 +14,6 @@ import {
   BookOpen,
   Bookmark,
   Check,
-  Copy,
   Info,
   ListOrdered,
   Search,
@@ -386,24 +385,6 @@ export function Reader({
     showToast(exists ? t('bookmarkRemoved') : t('bookmarkAdded'))
   }
 
-  const copyChapter = async () => {
-    const text = `${chapter.title}\n\n${new DOMParser().parseFromString(chapter.html, 'text/html').body.textContent ?? ''}`
-    try {
-      await navigator.clipboard.writeText(text)
-      showToast(t('chapterCopied'))
-    } catch {
-      const textarea = document.createElement('textarea')
-      textarea.value = text
-      textarea.style.position = 'fixed'
-      textarea.style.opacity = '0'
-      document.body.appendChild(textarea)
-      textarea.select()
-      const copied = document.execCommand('copy')
-      textarea.remove()
-      showToast(copied ? t('chapterCopied') : t('copyFailed'))
-    }
-  }
-
   // Resolves an internal book link to a chapter index, honoring fragment-split chapters:
   // exact "file#fragment" href → chapter containing the (sanitized) anchor id →
   // whole-file href → first chapter of that file.
@@ -521,9 +502,6 @@ export function Reader({
         </div>
         <button className="icon-button topbar-action" type="button" onClick={openSearch} aria-label={t('searchBook')} title={t('searchBook')}>
           <Search aria-hidden="true" />
-        </button>
-        <button className="icon-button topbar-action" type="button" onClick={copyChapter} aria-label={t('copyChapter')} title={t('copyChapter')}>
-          <Copy aria-hidden="true" />
         </button>
         <button className="icon-button topbar-action" type="button" onClick={() => setInfoOpen(true)} aria-label={t('bookInfo')} title={t('bookInfo')}>
           <Info aria-hidden="true" />

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, Check, ChevronDown, Download, Folder, Plus, Settings2, Trash2, Upload, X } from 'lucide-react'
 import { formatBookCount, formatSections, useLanguage, useT } from '@/lib/i18n'
 import { detectSeriesFromTitle, normalizeSeriesKey } from '@/lib/series'
-import { getProgress } from '@/lib/storage'
-import type { BookRecord, ReaderSettings } from '@/types/reader'
+import { getFolderFilter, getProgress, saveFolderFilter } from '@/lib/storage'
+import type { BookRecord, FolderFilter, LibrarySort, ReaderSettings } from '@/types/reader'
 import { AppSettingsSheet } from './AppSettingsSheet'
 import { BookCover } from './BookCover'
 
@@ -21,18 +21,16 @@ interface LibraryProps {
   onUpdateBook: (book: BookRecord) => Promise<void>
 }
 
-/** Folder filter: everything, books without a folder, or one concrete folder. */
-type FolderFilter = { type: 'all' } | { type: 'none' } | { type: 'folder'; name: string }
-
 interface SeriesGroup {
   key: string
   title: string
   books: { book: BookRecord; volumeIndex?: number }[]
 }
 
+/** Sort keys are precomputed so books and series cards order uniformly. */
 type LibraryItem =
-  | { type: 'book'; book: BookRecord; recent: number }
-  | { type: 'group'; group: SeriesGroup; recent: number }
+  | { type: 'book'; book: BookRecord; recent: number; added: number; title: string }
+  | { type: 'group'; group: SeriesGroup; recent: number; added: number; title: string }
 
 function bookProgress(book: BookRecord): { hasProgress: boolean; percent: number } {
   const progress = getProgress(book.id)
@@ -63,9 +61,15 @@ export function Library({
   const [pendingDelete, setPendingDelete] = useState<BookRecord>()
   const [deleting, setDeleting] = useState(false)
   const [expandedSeries, setExpandedSeries] = useState<Set<string>>(new Set())
-  const [folderFilter, setFolderFilter] = useState<FolderFilter>({ type: 'all' })
+  const [folderFilter, setFolderFilterState] = useState<FolderFilter>(() => getFolderFilter())
   const [folderEdit, setFolderEdit] = useState<BookRecord>()
   const [newFolderName, setNewFolderName] = useState('')
+
+  // The chosen folder persists across book → library navigation and reloads.
+  const setFolderFilter = (filter: FolderFilter) => {
+    setFolderFilterState(filter)
+    saveFolderFilter(filter)
+  }
 
   // Folders are derived from the books themselves; assigning a new name creates one.
   const folders = useMemo(() => {
@@ -93,8 +97,21 @@ export function Library({
   // Books sharing a series (by metadata or title heuristic) collapse into one card;
   // a series with a single volume renders as a normal book.
   const items = useMemo<LibraryItem[]>(() => {
+    const toBookItem = (book: BookRecord): LibraryItem => ({
+      type: 'book' as const,
+      book,
+      recent: book.lastOpenedAt,
+      added: book.addedAt,
+      title: book.title,
+    })
+    const sortItems = (list: LibraryItem[], sort: LibrarySort) => {
+      if (sort === 'title') list.sort((a, b) => a.title.localeCompare(b.title))
+      else if (sort === 'added') list.sort((a, b) => b.added - a.added)
+      else list.sort((a, b) => b.recent - a.recent)
+      return list
+    }
     if (!settings.groupSeriesEnabled) {
-      return visibleBooks.map((book) => ({ type: 'book' as const, book, recent: book.lastOpenedAt }))
+      return sortItems(visibleBooks.map(toBookItem), settings.librarySort)
     }
     const bySeries = new Map<string, { title: string; books: SeriesGroup['books'] }>()
     for (const book of visibleBooks) {
@@ -122,17 +139,18 @@ export function Library({
     }
     const result: LibraryItem[] = visibleBooks
       .filter((book) => !groupedIds.has(book.id))
-      .map((book) => ({ type: 'book' as const, book, recent: book.lastOpenedAt }))
+      .map(toBookItem)
     for (const group of groups) {
       result.push({
         type: 'group',
         group,
         recent: Math.max(...group.books.map(({ book }) => book.lastOpenedAt)),
+        added: Math.max(...group.books.map(({ book }) => book.addedAt)),
+        title: group.title,
       })
     }
-    result.sort((a, b) => b.recent - a.recent)
-    return result
-  }, [visibleBooks, settings.groupSeriesEnabled])
+    return sortItems(result, settings.librarySort)
+  }, [visibleBooks, settings.groupSeriesEnabled, settings.librarySort])
 
   const toggleSeries = (key: string) => {
     setExpandedSeries((current) => {
@@ -322,7 +340,20 @@ export function Library({
         <section className="library-content" aria-label={t('importedBooks')}>
           <div className="library-section-heading">
             <span>{t('myBooks')}</span>
-            <span>{visibleBooks.length}</span>
+            <div className="library-heading-tools">
+              <select
+                className="library-sort"
+                aria-label={t('sortBy')}
+                value={settings.librarySort}
+                onChange={(event) =>
+                  onSettingsChange({ ...settings, librarySort: event.target.value as LibrarySort })}
+              >
+                <option value="recent">{t('sortRecent')}</option>
+                <option value="title">{t('sortTitle')}</option>
+                <option value="added">{t('sortAdded')}</option>
+              </select>
+              <span>{visibleBooks.length}</span>
+            </div>
           </div>
           {folders.length > 0 && (
             <div className="folder-chips" role="group" aria-label={t('foldersLabel')}>

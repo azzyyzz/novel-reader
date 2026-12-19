@@ -50,6 +50,10 @@ export interface ReaderProgress {
 export type ReaderTheme = 'dark' | 'light' | 'sepia'
 export type ReaderFont = 'sans' | 'serif'
 export type ReaderAlign = 'left' | 'justify'
+export type LibrarySort = 'recent' | 'title' | 'added'
+
+/** Library folder filter: everything, books without a folder, or one concrete folder. */
+export type FolderFilter = { type: 'all' } | { type: 'none' } | { type: 'folder'; name: string }
 
 export interface ReaderSettings {
   theme: ReaderTheme
@@ -60,6 +64,7 @@ export interface ReaderSettings {
   hudEnabled: boolean
   tapZonesEnabled: boolean
   groupSeriesEnabled: boolean
+  librarySort: LibrarySort
 }
 
 export const DEFAULT_SETTINGS: ReaderSettings = {
@@ -71,6 +76,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   hudEnabled: true,
   tapZonesEnabled: true,
   groupSeriesEnabled: true,
+  librarySort: 'recent',
 }
 
 export const DEFAULT_PROGRESS: ReaderProgress = {

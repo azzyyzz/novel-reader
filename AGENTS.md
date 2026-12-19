@@ -34,6 +34,8 @@ src/
                           settings.groupSeriesEnabled is on (series.ts detection).
                           User-defined folders (BookRecord.folder) filter the list via
                           chips; the folder dialog on each book assigns/creates folders.
+                          The folder filter persists (storage.ts folder-filter key) and
+                          the list sorts via settings.librarySort (recent/title/added).
     AppSettingsSheet.tsx  Library settings sheet: app-wide theme (dark/light/sepia),
                           series-grouping switch, language.
     Reader.tsx            (~600 lines) Chapter reading screen: scroll-position restore with
@@ -105,7 +107,7 @@ Path alias: `@` → `src/` (see `vite.config.ts`, `tsconfig.app.json`).
 - React 19 + function components + hooks only; TypeScript strict; no `any` leaks — type via `src/types/reader.ts`.
 - Styling: Tailwind utilities; shadcn-style Radix UI primitives are available as dependencies (see `components.json`), though current components are hand-rolled.
 - Reader settings are clamped on load (`fontSize` 15–30, `lineHeight` 1.25–2.1; default font size 16) — keep validation in `getSettings`, not in components. New boolean settings (e.g. `groupSeriesEnabled`) get a typeof-guard there too.
-- `BookRecord` carries optional `seriesTitle` / `volumeIndex` / `volumeLabel` copied from `ParsedBook` at import; the Library re-runs `detectSeriesFromTitle` as a fallback for books imported before these fields existed. `BookRecord.folder` is a free-form folder name — the folder list is derived from the books (no separate storage), so a folder stops existing once no book references it.
+- `BookRecord` carries optional `seriesTitle` / `volumeIndex` / `volumeLabel` copied from `ParsedBook` at import; the Library re-runs `detectSeriesFromTitle` as a fallback for books imported before these fields existed. `BookRecord.folder` is a free-form folder name — the folder list is derived from the books (no separate storage), so a folder stops existing once no book references it. The active folder filter is persisted under `mobile-novel-reader:folder-filter` (getFolderFilter/saveFolderFilter in storage.ts).
 - State model: books live in IndexedDB; progress/settings/language/theme in localStorage. Storage failures surface as localized error strings via the `error` state in `App.tsx`.
 
 ## Content policy (strict)

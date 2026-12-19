@@ -3,6 +3,7 @@ import {
   DEFAULT_PROGRESS,
   DEFAULT_SETTINGS,
   type BookRecord,
+  type FolderFilter,
   type ReaderProgress,
   type ReaderSettings,
 } from '@/types/reader'
@@ -11,6 +12,7 @@ const DB_NAME = 'mobile-novel-reader'
 const BOOK_STORE = 'books'
 const SETTINGS_KEY = 'mobile-novel-reader:settings'
 const PROGRESS_KEY = 'mobile-novel-reader:progress'
+const FOLDER_FILTER_KEY = 'mobile-novel-reader:folder-filter'
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -72,6 +74,7 @@ export function getSettings(): ReaderSettings {
       hudEnabled: typeof stored.hudEnabled === 'boolean' ? stored.hudEnabled : DEFAULT_SETTINGS.hudEnabled,
       tapZonesEnabled: typeof stored.tapZonesEnabled === 'boolean' ? stored.tapZonesEnabled : DEFAULT_SETTINGS.tapZonesEnabled,
       groupSeriesEnabled: typeof stored.groupSeriesEnabled === 'boolean' ? stored.groupSeriesEnabled : DEFAULT_SETTINGS.groupSeriesEnabled,
+      librarySort: stored.librarySort === 'title' || stored.librarySort === 'added' ? stored.librarySort : 'recent',
     }
   } catch {
     return { ...DEFAULT_SETTINGS }
@@ -80,6 +83,27 @@ export function getSettings(): ReaderSettings {
 
 export function saveSettings(settings: ReaderSettings): void {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings))
+}
+
+/** The library folder filter survives navigation (book → library) and reloads. */
+export function getFolderFilter(): FolderFilter {
+  try {
+    const stored = JSON.parse(localStorage.getItem(FOLDER_FILTER_KEY) ?? 'null') as unknown
+    if (stored && typeof stored === 'object') {
+      const filter = stored as Partial<FolderFilter> & { name?: unknown }
+      if (filter.type === 'none') return { type: 'none' }
+      if (filter.type === 'folder' && typeof filter.name === 'string' && filter.name) {
+        return { type: 'folder', name: filter.name }
+      }
+    }
+  } catch {
+    // Corrupted JSON falls through to the default.
+  }
+  return { type: 'all' }
+}
+
+export function saveFolderFilter(filter: FolderFilter): void {
+  localStorage.setItem(FOLDER_FILTER_KEY, JSON.stringify(filter))
 }
 
 function readProgressMap(): Record<string, ReaderProgress> {
